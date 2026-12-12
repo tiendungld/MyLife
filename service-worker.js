@@ -1,5 +1,5 @@
 /* AppMyLife Service Worker — cache offline */
-const VERSION = 'v2.2.1';
+const VERSION = 'v2.3.3'; // => cache 'appmylife-app-v2.3.3'
 const APP_CACHE = 'appmylife-app-' + VERSION;
 const CDN_CACHE = 'appmylife-cdn-' + VERSION;
 
@@ -22,7 +22,7 @@ const CDN_ASSETS = ['https://cdn.tailwindcss.com/3.4.16'];
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const app = await caches.open(APP_CACHE);
-    await app.addAll(APP_SHELL);
+    await app.addAll(APP_SHELL.map((u) => new Request(u, { cache: 'reload' }))); // luôn lấy bản mới nhất, bỏ qua cache HTTP
     const cdn = await caches.open(CDN_CACHE);
     await Promise.all(CDN_ASSETS.map(async (url) => {
       try {
@@ -53,6 +53,21 @@ async function swr(request, cacheName) {
   return cached || (await network) || Response.error();
 }
 
+// Network-first cho file lõi (html/js/css/json): luôn đồng bộ phiên bản giữa index.html và JS; mất mạng mới dùng cache
+async function networkFirst(request, cacheName, timeoutMs = 4000) {
+  const cache = await caches.open(cacheName);
+  try {
+    const res = await Promise.race([
+      fetch(request, { cache: 'no-cache' }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), timeoutMs)),
+    ]);
+    if (res && res.ok) cache.put(request, res.clone());
+    return res;
+  } catch (e) {
+    return (await cache.match(request, { ignoreSearch: true })) || Response.error();
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -74,7 +89,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (url.origin === self.location.origin) {
-    event.respondWith(swr(req, APP_CACHE));
+    event.respondWith(/\.(js|css|html|json|webmanifest)$/i.test(url.pathname) ? networkFirst(req, APP_CACHE) : swr(req, APP_CACHE));
   } else if (/cdn\.tailwindcss\.com|fonts\.(googleapis|gstatic)\.com/.test(url.hostname)) {
     event.respondWith(swr(req, CDN_CACHE));
   }
