@@ -186,3 +186,12 @@ input[type="time"].input::-webkit-calendar-picker-indicator { filter: invert(.7)
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 @media (min-width: 1024px) { .toast { bottom: 30px; } }
+/* Fix khoảng đệm tai thỏ / Dynamic Island trên iPhone PWA */
+@supports (padding-top: env(safe-area-inset-top)) {
+  body {
+    padding-top: env(safe-area-inset-top);
+  }
+  header, .app-header, .topbar, .mobile-header {
+    padding-top: max(12px, env(safe-area-inset-top)) !important;
+  }
+}

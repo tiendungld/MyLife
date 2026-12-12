@@ -106,9 +106,12 @@
         <button class="btn-primary shrink-0" type="submit">Lưu</button>
       </form>
       <div class="card p-4">
-        <h2 class="sec-title mb-3">✅ Việc hôm nay</h2>
+        <h2 class="sec-title mb-3">✅ 	</h2>
         <ul id="hub-tasks" class="space-y-1.5"></ul>
-        <form id="hub-add-form" class="mt-2"><input id="hub-add" class="input" placeholder="+ Thêm việc nhanh..." maxlength="200" autocomplete="off" /></form>
+        <form id="hub-add-form" class="mt-2 flex gap-2">
+  <input id="hub-add" class="input" placeholder="+ Thêm việc nhanh..." maxlength="200" autocomplete="off" />
+  <button class="btn-primary shrink-0" type="submit">Thêm</button>
+</form>
       </div>
       <div id="hub-shortcuts" class="grid grid-cols-2 gap-3">
         <button type="button" class="hub-tile" data-goto="money"><span class="text-2xl">💰</span>Tài chính</button>
@@ -217,7 +220,7 @@
         </div>
         <div class="mb-3">
           <div class="mb-1 flex items-center justify-between">
-            <span class="text-xs font-medium text-violet-300">Lớp 1 · Lịch cố định</span>
+            <span class="text-xs font-medium text-violet-300">Lịch cố định</span>
             <button type="button" id="rt-toggle" class="chip">⚙️ Cài đặt lặp</button>
           </div>
           <ul id="routine-list" class="space-y-1.5"></ul>
@@ -238,7 +241,7 @@
             <ul id="rt-list" class="space-y-1"></ul>
           </div>
         </div>
-        <div class="mb-1 text-xs font-medium text-sky-300">Lớp 2 · Việc linh hoạt</div>
+        <div class="mb-1 text-xs font-medium text-sky-300">Việc linh hoạt</div>
         <form id="task-form" class="space-y-2">
           <input id="task-title" class="input" placeholder="Thêm việc cần làm..." maxlength="200" autocomplete="off" />
           <div class="flex gap-2">
