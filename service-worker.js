@@ -1,5 +1,5 @@
 /* AppMyLife Service Worker — cache offline */
-const VERSION = 'v2.1.0';
+const VERSION = 'v2.1.1';
 const APP_CACHE = 'appmylife-app-' + VERSION;
 const CDN_CACHE = 'appmylife-cdn-' + VERSION;
 

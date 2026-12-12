@@ -529,7 +529,50 @@
     <button type="button" id="lock-cancel" class="btn-ghost hidden">Hủy</button>
   </div>
 
-  <div id="toast" class="toast"></div>
+ <div id="toast" class="toast"></div>
+
+  <!-- ============ NÚT TRẠNG THÁI & MODAL ĐỒNG BỘ CLOUD ============ -->
+  <button type="button" id="sync-badge" title="Đồng bộ Cloud"
+    style="position:fixed;left:12px;bottom:calc(68px + env(safe-area-inset-bottom));z-index:45;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:rgba(15,23,42,.88);border:1px solid rgba(255,255,255,.12);color:#e2e8f0;font-size:12px;backdrop-filter:blur(8px);box-shadow:0 4px 12px rgba(0,0,0,.35)">
+    <span id="sync-dot" style="width:8px;height:8px;border-radius:50%;background:#94a3b8"></span>
+    <span id="sync-label">Cloud</span>
+  </button>
+
+  <div id="modal-sync" class="modal hidden">
+    <div class="modal-backdrop" id="sync-close-bg"></div>
+    <div class="modal-panel text-sm text-slate-300">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 class="text-base font-semibold text-white">☁️ Đồng bộ PC & iPhone</h3>
+        <button type="button" class="icon-btn" id="sync-close-btn">✕</button>
+      </div>
+
+      <div id="sync-logged-out">
+        <p class="mb-3 text-xs text-slate-400">Đăng nhập 1 lần bằng tài khoản Firebase bạn đã tạo để tự động đồng bộ dữ liệu giữa các thiết bị.</p>
+        <form id="sync-login-form" class="space-y-2.5">
+          <input id="sync-email" type="email" class="input" placeholder="Email (vd: tiendungld@appmylife.com)" required autocomplete="username" />
+          <input id="sync-pass" type="password" class="input" placeholder="Mật khẩu" required autocomplete="current-password" />
+          <div id="sync-err" class="text-xs text-rose-400"></div>
+          <button type="submit" id="sync-submit" class="btn-primary w-full !py-2.5">Đăng nhập & Đồng bộ ngay</button>
+        </form>
+      </div>
+
+      <div id="sync-logged-in" class="hidden space-y-3">
+        <div class="rounded-xl bg-white/5 p-3 text-xs space-y-1">
+          <div>Tài khoản: <b id="sync-user-email" class="text-white"></b></div>
+          <div>Trạng thái: <span id="sync-status-detail" class="text-emerald-400">Đã kết nối thời gian thực</span></div>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" id="sync-force-btn" class="btn-primary flex-1 !py-2">Đẩy dữ liệu máy này lên Cloud</button>
+          <button type="button" id="sync-logout-btn" class="btn-ghost !py-2 text-rose-300">Đăng xuất</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase SDK (Compat v10) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
   <script src="js/lunar.js"></script>
   <script src="js/db.js"></script>
