@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>AppMyLife — Lịch, Tiền bạc & Sức khỏe</title>
+  <meta name="description" content="Ứng dụng cá nhân: Lịch Vạn Niên âm dương, công việc, nhật ký — chạy offline." />
+  <meta name="theme-color" content="#0b1120" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MyLife" />
+
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'Segoe UI', 'system-ui', '-apple-system', 'Roboto', 'sans-serif'] },
+          colors: { ink: { 950: '#0b1120', 900: '#111827', 850: '#151d2e', 800: '#1b2436' } },
+        },
+      },
+    };
+  </script>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    /* Mobile: 5 tab (home | cal | money | health | more). PC (>=1024px): giữ nguyên bố cục 3 cột. */
+    @media (max-width: 1023.98px) {
+      .app-col { display: contents; }
+      [data-tab] { display: none !important; }
+      body[data-active="home"] [data-tab="home"],
+      body[data-active="cal"] [data-tab="cal"],
+      body[data-active="money"] [data-tab="money"],
+      body[data-active="health"] [data-tab="health"],
+      body[data-active="more"] [data-tab="more"] { display: block !important; }
+      [data-o="1"] { order: 1; } [data-o="2"] { order: 2; } [data-o="3"] { order: 3; } [data-o="4"] { order: 4; }
+      .app-main { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important; }
+      .bottom-nav { padding-bottom: env(safe-area-inset-bottom, 0px); }
+    }
+    @media (min-width: 1024px) { [data-tab] { display: block !important; } [data-tab="home"] { display: none !important; } }
+    .dchip { border: 1px solid rgba(255,255,255,.12); border-radius: 9999px; padding: .25rem .65rem; font-size: .75rem; color: #94a3b8; }
+    .dchip.on { background: rgba(139,92,246,.25); border-color: rgba(167,139,250,.55); color: #ddd6fe; }
+    summary { list-style: none; } summary::-webkit-details-marker { display: none; }
+    .sum-tab { padding: .4rem; border-radius: .6rem; color: #94a3b8; }
+    .sum-tab.active { background: rgba(255,255,255,.1); color: #fff; }
+    .hub-tile { display: flex; align-items: center; gap: .6rem; padding: .85rem; border-radius: 1rem; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); text-align: left; font-size: .875rem; color: #e2e8f0; }
+    .hub-tile:active { background: rgba(255,255,255,.09); }
+    #lock-screen { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.1rem; background: #0b1120; padding: env(safe-area-inset-top, 0px) 1rem env(safe-area-inset-bottom, 0px); }
+    #lock-screen.hidden { display: none; }
+    .lock-dot { width: 14px; height: 14px; border-radius: 9999px; border: 2px solid #64748b; display: inline-block; margin: 0 .4rem; }
+    .lock-dot.on { background: #e2e8f0; border-color: #e2e8f0; }
+    #lock-pad { display: grid; grid-template-columns: repeat(3, 4.25rem); gap: .9rem; }
+    .lock-key { width: 4.25rem; height: 4.25rem; border-radius: 9999px; background: rgba(255,255,255,.06); font-size: 1.5rem; color: #e2e8f0; }
+    .lock-key:active { background: rgba(255,255,255,.18); }
+  </style>
+</head>
+
+<body class="bg-ink-950 text-slate-200 font-sans antialiased" data-active="home">
+  <!-- ============ HEADER ============ -->
+  <header class="app-header sticky top-0 z-30 border-b border-white/5 bg-ink-950/85 backdrop-blur">
+    <div class="mx-auto flex max-w-[1600px] items-center gap-3 px-3 py-2.5 sm:px-5">
+      <img src="icons/icon.svg" alt="" class="h-8 w-8 rounded-lg" />
+      <div class="min-w-0 flex-1">
+        <h1 class="text-[15px] font-semibold leading-tight text-white">AppMyLife</h1>
+        <p id="hdr-today" class="truncate text-xs text-slate-400">—</p>
+      </div>
+      <button id="btn-install" class="hdr-btn js-install hidden max-lg:!hidden" title="Cài đặt ứng dụng">
+        <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>
+        <span class="hidden sm:inline">Cài app</span>
+      </button>
+      <button id="btn-export" class="hdr-btn max-lg:!hidden" title="Xuất dữ liệu ra file .json">
+        <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3m0 0L8 7m4-4 4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+        <span class="hidden sm:inline">Export Backup</span>
+      </button>
+      <button id="btn-import" class="hdr-btn max-lg:!hidden" title="Nhập dữ liệu từ file .json">
+        <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+        <span class="hidden sm:inline">Import Backup</span>
+      </button>
+      <input id="file-import" type="file" accept=".json,application/json" class="hidden" />
+    </div>
+  </header>
+
+  <!-- ============ MAIN: 3 cột (PC) / tab (điện thoại) ============ -->
+  <main class="app-main mx-auto grid max-w-[1600px] grid-cols-1 gap-4 px-3 pt-3 sm:px-5 lg:grid-cols-3 lg:gap-5">
+
+    <!-- ===== TRANG CHỦ (chỉ mobile) ===== -->
+    <section data-tab="home" class="space-y-4">
+      <div class="js-backup-warn"></div>
+      <div class="card p-4">
+        <p id="hub-date" class="mb-3 text-xs text-slate-400">—</p>
+        <div class="grid grid-cols-5 gap-3">
+          <div id="hub-wx" class="col-span-3 min-w-0"></div>
+          <div class="col-span-2 space-y-3 border-l border-white/5 pl-3">
+            <div><div class="text-[11px] text-slate-400">Việc hôm nay</div><div id="hub-prog" class="text-2xl font-bold leading-none text-white">0/0</div></div>
+            <div><div class="text-[11px] text-slate-400">Còn được tiêu</div><div id="hub-money" class="text-2xl font-bold leading-none text-white">—</div></div>
+          </div>
+        </div>
+      </div>
+      <form id="hub-quick-form" class="flex gap-2">
+        <input id="hub-quick" class="input" placeholder="Nhập nhanh: 45k cafe · +1500k freelance · Gọi điện đặt vé" maxlength="200" autocomplete="off" />
+        <button class="btn-primary shrink-0" type="submit">Lưu</button>
+      </form>
+      <div class="card p-4">
+        <h2 class="sec-title mb-3">✅ Việc hôm nay</h2>
+        <ul id="hub-tasks" class="space-y-1.5"></ul>
+        <form id="hub-add-form" class="mt-2"><input id="hub-add" class="input" placeholder="+ Thêm việc nhanh..." maxlength="200" autocomplete="off" /></form>
+      </div>
+      <div id="hub-shortcuts" class="grid grid-cols-2 gap-3">
+        <button type="button" class="hub-tile" data-goto="money"><span class="text-2xl">💰</span>Tài chính</button>
+        <button type="button" class="hub-tile" data-goto="health"><span class="text-2xl">❤️</span>Sức khỏe</button>
+        <button type="button" class="hub-tile" data-goto="cal"><span class="text-2xl">📅</span>Lịch Âm – Dương</button>
+        <button type="button" class="hub-tile" data-goto="more"><span class="text-2xl">📔</span>Nhật ký & Nháp</button>
+      </div>
+      <button type="button" class="btn-ghost js-summary w-full !py-2.5">📊 Tổng kết tuần / tháng</button>
+    </section>
+
+    <!-- ===== CỘT 1: LỊCH ÂM, THỜI TIẾT & SỰ KIỆN ÂM ===== -->
+    <div class="app-col space-y-4">
+      <section data-tab="cal" data-o="1" id="wx-card" class="card p-3">
+        <div class="mb-2 flex items-center gap-2">
+          <h2 class="sec-title !text-sm">🌤️ Thời tiết</h2>
+          <select id="wx-city" class="input ml-auto !w-auto !py-1 text-xs" title="Đổi tỉnh / thành"></select>
+          <button id="wx-refresh" class="icon-btn !h-7 !w-7" title="Làm mới">⟳</button>
+        </div>
+        <div id="wx-body" class="text-sm text-slate-400">Đang tải thời tiết…</div>
+      </section>
+      <section data-tab="cal" data-o="2" class="space-y-4">
+        <div id="alerts" class="space-y-2"></div>
+
+        <!-- Lịch tháng -->
+        <div class="card p-3 sm:p-4">
+          <div class="mb-3 flex items-center gap-2">
+            <button id="cal-prev" class="icon-btn" title="Tháng trước">
+              <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <div class="flex-1 text-center">
+              <div id="cal-title" class="text-base font-semibold text-white">—</div>
+              <div id="cal-subtitle" class="text-xs text-amber-300/80">—</div>
+            </div>
+            <button id="cal-next" class="icon-btn" title="Tháng sau">
+              <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <button id="cal-today" class="chip">Hôm nay</button>
+            <input id="cal-jump" type="date" class="input !w-auto !py-1 text-xs" title="Nhảy tới ngày" />
+          </div>
+          <div class="grid grid-cols-7 pb-1 text-center text-[11px] font-medium uppercase tracking-wide text-slate-500">
+            <div>T2</div><div>T3</div><div>T4</div><div>T5</div><div>T6</div><div class="text-amber-400/80">T7</div><div class="text-rose-400/80">CN</div>
+          </div>
+          <div id="cal-grid" class="grid grid-cols-7 gap-1"></div>
+          <div class="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500">
+            <span><i class="legend bg-rose-400"></i>Mùng 1</span>
+            <span><i class="legend bg-amber-400"></i>Rằm</span>
+            <span><i class="legend bg-red-500"></i>Lễ / Tết</span>
+            <span><i class="legend bg-pink-400"></i>Sự kiện âm</span>
+            <span><i class="legend bg-sky-400"></i>Có công việc</span>
+          </div>
+        </div>
+
+        <!-- Chi tiết ngày chọn -->
+        <div id="day-detail" class="card p-4"></div>
+      </section>
+
+      <!-- Sự kiện âm lịch lặp lại -->
+      <section data-tab="cal" data-o="4" class="card p-4">
+        <div class="mb-3 flex items-center justify-between">
+          <h2 class="sec-title">🕯️ Sự kiện Âm lịch lặp lại hàng năm</h2>
+          <span id="ev-count" class="badge">0</span>
+        </div>
+        <div id="ev-alerts-mobile" class="mb-3 space-y-2 lg:hidden"></div>
+        <form id="ev-form" class="space-y-2 rounded-xl border border-white/5 bg-white/[0.02] p-3">
+          <input type="hidden" id="ev-id" />
+          <input id="ev-name" class="input" placeholder="Tên sự kiện (VD: Giỗ ông nội, Sinh nhật mẹ...)" required maxlength="120" />
+          <div class="grid grid-cols-3 gap-2">
+            <label class="field"><span>Ngày âm</span><select id="ev-day" class="input"></select></label>
+            <label class="field"><span>Tháng âm</span><select id="ev-month" class="input"></select></label>
+            <label class="field"><span>Loại</span>
+              <select id="ev-type" class="input">
+                <option value="gio">🕯️ Ngày giỗ</option>
+                <option value="birthday">🎂 Sinh nhật</option>
+                <option value="other">⭐ Khác</option>
+              </select>
+            </label>
+          </div>
+          <input id="ev-note" class="input" placeholder="Ghi chú (không bắt buộc)" maxlength="200" />
+          <div class="flex items-center justify-between gap-2">
+            <span id="ev-preview" class="text-xs text-slate-400"></span>
+            <div class="flex gap-2">
+              <button type="button" id="ev-cancel" class="btn-ghost hidden">Hủy</button>
+              <button type="submit" id="ev-submit" class="btn-primary">Thêm</button>
+            </div>
+          </div>
+        </form>
+        <ul id="ev-list" class="mt-3 space-y-2"></ul>
+      </section>
+    </div>
+
+    <!-- ===== CỘT 2: THỜI GIAN BIỂU, HỘP NHÁP, NHẬT KÝ & GHI CHÚ ===== -->
+    <div class="app-col space-y-4">
+      <section data-tab="cal" data-o="3" class="card p-4">
+        <div class="mb-1 flex items-center justify-between gap-2">
+          <h2 class="sec-title">🗓️ Thời gian biểu</h2>
+          <span class="flex items-center gap-2">
+            <button type="button" class="chip js-summary max-lg:!hidden">📊 Tổng kết</button>
+            <span id="task-count" class="badge">0/0</span>
+          </span>
+        </div>
+        <p id="task-date" class="mb-3 text-xs text-slate-400">—</p>
+        <div class="mb-3 h-1.5 overflow-hidden rounded-full bg-white/5">
+          <div id="task-progress" class="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all" style="width:0%"></div>
+        </div>
+        <div class="mb-3">
+          <div class="mb-1 flex items-center justify-between">
+            <span class="text-xs font-medium text-violet-300">Lớp 1 · Lịch cố định</span>
+            <button type="button" id="rt-toggle" class="chip">⚙️ Cài đặt lặp</button>
+          </div>
+          <ul id="routine-list" class="space-y-1.5"></ul>
+          <div id="rt-panel" class="mt-2 hidden space-y-2 rounded-xl border border-white/5 bg-white/[0.02] p-3">
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" class="chip" data-rt-preset="office">+ Giờ hành chính T2–T6</button>
+              <button type="button" class="chip" data-rt-preset="gymPm">+ Gym tối T2-4-6</button>
+              <button type="button" class="chip" data-rt-preset="gymSun">+ Gym sáng CN</button>
+            </div>
+            <form id="rt-form" class="space-y-2">
+              <input id="rt-title" class="input" placeholder="Tên lịch lặp (VD: Họp tuần, Học tiếng Anh)" maxlength="80" />
+              <div class="flex items-center gap-2">
+                <input id="rt-start" type="time" class="input !w-28" required /><span class="text-slate-500">→</span><input id="rt-end" type="time" class="input !w-28" />
+              </div>
+              <div id="rt-days" class="flex flex-wrap gap-1"></div>
+              <button class="btn-primary w-full" type="submit">Thêm lịch lặp</button>
+            </form>
+            <ul id="rt-list" class="space-y-1"></ul>
+          </div>
+        </div>
+        <div class="mb-1 text-xs font-medium text-sky-300">Lớp 2 · Việc linh hoạt</div>
+        <form id="task-form" class="space-y-2">
+          <input id="task-title" class="input" placeholder="Thêm việc cần làm..." maxlength="200" autocomplete="off" />
+          <div class="flex gap-2">
+            <input id="task-time" type="time" class="input !w-28" />
+            <select id="task-prio" class="input flex-1">
+              <option value="2">🟡 Bình thường</option>
+              <option value="3">🔴 Quan trọng</option>
+              <option value="1">🟢 Thấp</option>
+            </select>
+            <button class="btn-primary shrink-0" type="submit">Thêm</button>
+          </div>
+        </form>
+        <div id="task-overdue" class="mt-3"></div>
+        <ul id="task-list" class="mt-3 space-y-1.5"></ul>
+      </section>
+
+      <section data-tab="more" class="card p-4">
+        <div class="mb-3 flex items-center justify-between">
+          <h2 class="sec-title">📥 Hộp nháp nhanh</h2>
+          <span id="inbox-count" class="badge">0</span>
+        </div>
+        <form id="inbox-form" class="flex gap-2">
+          <input id="inbox-text" class="input" placeholder="Ném nhanh một ý, xử lý sau..." maxlength="300" autocomplete="off" />
+          <button class="btn-primary shrink-0" type="submit">Thêm</button>
+        </form>
+        <ul id="inbox-list" class="mt-3 space-y-2"></ul>
+      </section>
+
+      <section data-tab="more" class="space-y-4">
+        <div class="card p-4">
+          <div class="mb-1 flex items-center justify-between">
+            <h2 class="sec-title">📔 Nhật ký</h2>
+            <span id="journal-status" class="text-[11px] text-slate-500"></span>
+          </div>
+          <p id="journal-date" class="mb-3 text-xs text-slate-400">—</p>
+          <div class="mb-3">
+            <div class="mb-1.5 text-xs text-slate-400">Tâm trạng hôm nay</div>
+            <div id="mood-row" class="flex justify-between gap-1"></div>
+          </div>
+          <textarea id="journal-text" rows="8" class="input resize-y leading-relaxed" placeholder="Hôm nay của bạn thế nào? Viết vài dòng... Gắn #tag để tìm lại sau."></textarea>
+          <div id="journal-memory" class="mt-3"></div>
+          <div class="mt-3 space-y-2">
+            <input id="journal-search" type="search" class="input" placeholder="🔍 Tìm nhật ký & ghi chú (hoặc bấm một #tag)..." autocomplete="off" />
+            <div id="journal-tags" class="flex flex-wrap gap-1.5"></div>
+            <div id="journal-results" class="space-y-1.5"></div>
+          </div>
+        </div>
+
+        <div class="card p-4">
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="sec-title">📝 Ghi chú nhanh</h2>
+            <span id="note-count" class="badge">0</span>
+          </div>
+          <form id="note-form" class="flex gap-2">
+            <input id="note-text" class="input" placeholder="Ghi nhanh một ý..." maxlength="500" autocomplete="off" />
+            <button class="btn-primary shrink-0" type="submit">Lưu</button>
+          </form>
+          <ul id="note-list" class="mt-3 space-y-2"></ul>
+        </div>
+
+        <div class="card p-4 text-xs text-slate-400">
+          <div class="mb-2 font-medium text-slate-300">💾 Dữ liệu & đồng bộ</div>
+          <p>Mọi dữ liệu (kể cả thu-chi, sức khỏe) lưu ngay trên trình duyệt này (IndexedDB). Dùng <b class="text-slate-200">Export Backup</b> để tải file .json rồi <b class="text-slate-200">Import Backup</b> trên thiết bị khác để đồng bộ.</p>
+          <p id="storage-info" class="mt-2 text-slate-500"></p>
+        </div>
+      </section>
+
+      <section data-tab="more" class="card space-y-3 p-4">
+        <h2 class="sec-title">⚙️ Dữ liệu & bảo mật</h2>
+        <div class="js-backup-warn"></div>
+        <div class="grid grid-cols-1 gap-2">
+          <button type="button" id="btn-export2" class="btn-ghost w-full !py-2.5">⬇️ Export Backup — tải file sao lưu .json</button>
+          <button type="button" id="btn-import2" class="btn-ghost w-full !py-2.5">⬆️ Import Backup — nhập từ file .json</button>
+          <button type="button" class="btn-ghost js-install hidden w-full !py-2.5">📲 Cài ứng dụng lên màn hình chính</button>
+          <button type="button" class="btn-ghost js-summary w-full !py-2.5 lg:hidden">📊 Tổng kết tuần / tháng</button>
+        </div>
+        <div class="rounded-xl border border-white/5 bg-white/[0.02] p-3">
+          <div class="mb-2 text-sm font-medium text-slate-200">🔒 Khóa mã PIN</div>
+          <p id="pin-status" class="mb-2 text-xs text-slate-400">—</p>
+          <button type="button" id="btn-pin" class="btn-ghost w-full !py-2.5">Bật khóa PIN 4 số</button>
+          <p class="mt-2 text-[11px] text-slate-500">Mã PIN chỉ lưu (dạng băm) trên thiết bị này, không nằm trong file sao lưu.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===== CỘT 3: TIỀN BẠC & SỨC KHỎE ===== -->
+    <div class="app-col space-y-4">
+      <section data-tab="money" class="card p-4">
+        <div class="mb-2 flex items-center justify-between">
+          <h2 class="sec-title">💰 Thu – Chi hôm nay</h2>
+          <span id="fin-days" class="badge">—</span>
+        </div>
+        <div class="rounded-2xl bg-white/[0.03] p-3">
+          <div class="text-xs text-slate-400">Hạn mức an toàn hôm nay · còn được tiêu</div>
+          <div id="fin-remain" class="my-1 text-3xl font-bold leading-none text-white">—</div>
+          <div class="mb-2 h-1.5 overflow-hidden rounded-full bg-white/5"><div id="fin-bar" class="h-full rounded-full bg-emerald-400 transition-all" style="width:0%"></div></div>
+          <div id="fin-detail" class="text-xs leading-relaxed text-slate-400"></div>
+        </div>
+        <form id="fin-quick-form" class="mt-3 flex gap-2">
+          <input id="fin-quick" class="input" placeholder="45k cafe · 40k com trua · +1500k freelance" maxlength="120" autocomplete="off" />
+          <button class="btn-primary shrink-0" type="submit">Ghi</button>
+        </form>
+        <p class="mt-1 text-[11px] text-slate-500">Không dấu “+” là khoản chi; có “+” là thu thêm. Bấm vào một dòng để sửa.</p>
+        <ul id="fin-list" class="mt-3 space-y-1.5"></ul>
+        <details id="fin-stats" class="mt-3 rounded-xl border border-white/5 p-3">
+          <summary class="cursor-pointer text-sm text-slate-300">📊 Thống kê chi tiêu tháng này</summary>
+          <div id="fin-stats-body" class="mt-3 space-y-2"></div>
+        </details>
+        <details id="fin-setup" class="mt-3 rounded-xl border border-white/5 p-3">
+          <summary class="cursor-pointer text-sm text-slate-300">⚙️ Thiết lập thu nhập & khoản cố định</summary>
+          <div class="mt-3 grid grid-cols-2 gap-2">
+            <label class="field"><span>Thu nhập chính / tháng</span><input id="fin-main" class="input" inputmode="decimal" placeholder="VD: 15tr" /></label>
+            <label class="field"><span>Thu nhập phụ (Freelance) / tháng</span><input id="fin-side" class="input" inputmode="decimal" placeholder="VD: 3tr" /></label>
+            <label class="field col-span-2"><span>Mục tiêu tiết kiệm cứng / tháng</span><input id="fin-goal" class="input" inputmode="decimal" placeholder="VD: 4tr" /></label>
+          </div>
+          <div class="mt-3 text-xs text-slate-400">Hóa đơn cố định / trả góp hàng tháng</div>
+          <ul id="bill-list" class="mt-1 space-y-1"></ul>
+          <form id="bill-form" class="mt-2 flex gap-2">
+            <input id="bill-name" class="input" placeholder="Tiền nhà, trả góp xe..." maxlength="60" />
+            <input id="bill-amount" class="input !w-24" inputmode="decimal" placeholder="3tr" />
+            <button class="btn-primary shrink-0" type="submit">+</button>
+          </form>
+        </details>
+      </section>
+
+      <section data-tab="health" class="card p-4">
+        <div class="mb-1 flex items-center justify-between gap-2">
+          <h2 class="sec-title">❤️ Sức khỏe</h2>
+          <button id="h-import" class="chip" title="Nhập file .json / .csv xuất từ Apple Health">⬆️ Import Apple Health</button>
+          <input id="file-health" type="file" accept=".json,.csv,application/json,text/csv" class="hidden" />
+        </div>
+        <p id="h-date" class="mb-3 text-xs text-slate-400">—</p>
+        <div class="grid grid-cols-3 gap-2">
+          <label class="field"><span>Bước chân</span><input id="h-steps" class="input" inputmode="numeric" placeholder="0" /></label>
+          <label class="field"><span>Calo vận động</span><input id="h-kout" class="input" inputmode="numeric" placeholder="kcal" /></label>
+          <label class="field"><span>Giấc ngủ (giờ)</span><input id="h-sleep" class="input" inputmode="decimal" placeholder="7.5" /></label>
+          <label class="field"><span>Buổi tập</span><input id="h-work" class="input" inputmode="numeric" placeholder="0" /></label>
+          <label class="field col-span-2"><span>Cân nặng (kg)</span><input id="h-weight" class="input" inputmode="decimal" placeholder="65.0" /></label>
+        </div>
+        <div class="mt-3">
+          <div id="h-week" class="flex gap-1.5"></div>
+          <div id="h-avg" class="mt-1 text-[11px] text-slate-500"></div>
+        </div>
+
+        <div class="mt-4 border-t border-white/5 pt-3">
+          <div class="mb-2 text-sm font-medium text-slate-200">🍚 Combo bữa ăn đã ăn</div>
+          <div id="cb-list" class="space-y-1.5"></div>
+          <form id="cb-form" class="mt-2 flex gap-2">
+            <input id="cb-name" class="input" placeholder="Thêm combo (VD: Bún chả)" maxlength="60" />
+            <input id="cb-kcal" class="input !w-20" inputmode="numeric" placeholder="kcal" />
+            <button class="btn-primary shrink-0" type="submit">+</button>
+          </form>
+          <div class="mt-3 grid grid-cols-2 gap-2">
+            <label class="field"><span>Ăn thêm (kcal)</span><input id="h-kextra" class="input" inputmode="numeric" placeholder="0" /></label>
+            <label class="field"><span>Calo nền / ngày</span><input id="h-bmr" class="input" inputmode="numeric" placeholder="1600" /></label>
+          </div>
+          <div id="h-balance" class="mt-3 rounded-xl bg-white/[0.03] p-3"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Nút + nổi (PC) -->
+  <button id="fab-desktop" class="fab hidden lg:flex" title="Nhập nhanh (phím N)">
+    <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+
+  <!-- ============ BOTTOM NAV (điện thoại) ============ -->
+  <nav class="bottom-nav fixed inset-x-0 bottom-0 z-30 border-t border-white/5 bg-ink-950/95 backdrop-blur lg:hidden">
+    <div class="mx-auto grid max-w-lg grid-cols-5 items-end px-2">
+      <button class="nav-tab" data-go="home" title="Trang chủ">
+        <span class="relative"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></span>
+        <span>Trang chủ</span>
+      </button>
+      <button class="nav-tab" data-go="cal" title="Lịch & Thời gian biểu">
+        <span class="relative"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><i id="nav-ev-dot" class="absolute -right-1 -top-0.5 hidden h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-ink-950"></i></span>
+        <span>Lịch</span>
+      </button>
+      <button class="nav-tab" data-go="money" title="Tài chính">
+        <span class="relative"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.5"/><path d="M6 10v5M18 10v5"/></svg></span>
+        <span>Tài chính</span>
+      </button>
+      <button class="nav-tab" data-go="health" title="Sức khỏe">
+        <span class="relative"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></span>
+        <span>Sức khỏe</span>
+      </button>
+      <button class="nav-tab" data-go="more" title="Hộp nháp, Nhật ký, Cài đặt">
+        <span class="relative"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></span>
+        <span>Khác</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ============ MODAL NHẬP NHANH ============ -->
+  <div id="modal-quick" class="modal hidden">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 class="text-base font-semibold text-white">Nhập nhanh</h3>
+        <button class="icon-btn" data-close>✕</button>
+      </div>
+      <p id="quick-date" class="mb-3 text-xs text-slate-400"></p>
+      <div class="mb-3 grid grid-cols-5 gap-1 rounded-xl bg-white/5 p-1 text-xs">
+        <button class="q-type active" data-qtype="task">Việc</button>
+        <button class="q-type" data-qtype="note">Ghi chú</button>
+        <button class="q-type" data-qtype="inbox">Nháp</button>
+        <button class="q-type" data-qtype="money">Thu-chi</button>
+        <button class="q-type" data-qtype="event">Sự kiện</button>
+      </div>
+      <form id="quick-form" class="space-y-2">
+        <input id="quick-text" class="input" placeholder="Nội dung..." maxlength="200" autocomplete="off" required />
+        <div id="quick-task-extra" class="flex gap-2">
+          <input id="quick-time" type="time" class="input !w-28" />
+          <select id="quick-prio" class="input flex-1">
+            <option value="2">🟡 Bình thường</option>
+            <option value="3">🔴 Quan trọng</option>
+            <option value="1">🟢 Thấp</option>
+          </select>
+        </div>
+        <div id="quick-event-extra" class="hidden grid grid-cols-3 gap-2">
+          <select id="quick-ev-day" class="input"></select>
+          <select id="quick-ev-month" class="input"></select>
+          <select id="quick-ev-type" class="input">
+            <option value="gio">🕯️ Giỗ</option>
+            <option value="birthday">🎂 Sinh nhật</option>
+            <option value="other">⭐ Khác</option>
+          </select>
+        </div>
+        <button type="submit" class="btn-primary w-full !py-2.5">Lưu</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ MODAL IMPORT ============ -->
+  <div id="modal-import" class="modal hidden">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel">
+      <h3 class="mb-2 text-base font-semibold text-white">Nhập dữ liệu sao lưu</h3>
+      <p id="import-summary" class="mb-4 text-sm text-slate-400"></p>
+      <div class="space-y-2">
+        <button id="import-merge" class="btn-primary w-full !py-2.5">Gộp với dữ liệu hiện tại (khuyên dùng)</button>
+        <button id="import-replace" class="btn-danger w-full !py-2.5">Ghi đè toàn bộ dữ liệu hiện tại</button>
+        <button class="btn-ghost w-full !py-2.5" data-close>Hủy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL HƯỚNG DẪN CÀI iOS ============ -->
+  <div id="modal-ios" class="modal hidden">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel text-sm text-slate-300">
+      <h3 class="mb-3 text-base font-semibold text-white">Cài lên màn hình chính iPhone</h3>
+      <ol class="list-decimal space-y-1.5 pl-5">
+        <li>Mở trang này bằng <b>Safari</b>.</li>
+        <li>Bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên lên).</li>
+        <li>Chọn <b>“Thêm vào MH chính”</b> (Add to Home Screen).</li>
+        <li>Bấm <b>Thêm</b> — biểu tượng AppMyLife sẽ xuất hiện.</li>
+      </ol>
+      <button class="btn-primary mt-4 w-full !py-2.5" data-close>Đã hiểu</button>
+    </div>
+  </div>
+
+  <!-- ============ MODAL TỔNG KẾT ============ -->
+  <div id="modal-summary" class="modal hidden">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 class="text-base font-semibold text-white">📊 Tổng kết</h3>
+        <button class="icon-btn" data-close>✕</button>
+      </div>
+      <div class="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-white/5 p-1 text-sm">
+        <button type="button" class="sum-tab active" data-sum="7">7 ngày gần nhất</button>
+        <button type="button" class="sum-tab" data-sum="30">30 ngày gần nhất</button>
+      </div>
+      <div id="sum-body" class="space-y-2 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- ============ MÀN HÌNH KHÓA PIN ============ -->
+  <div id="lock-screen" class="hidden" role="dialog" aria-modal="true">
+    <div id="lock-title" class="text-base font-semibold text-white"></div>
+    <div id="lock-dots"><i class="lock-dot"></i><i class="lock-dot"></i><i class="lock-dot"></i><i class="lock-dot"></i></div>
+    <div id="lock-msg" class="h-4 text-xs text-rose-300"></div>
+    <div id="lock-pad"></div>
+    <button type="button" id="lock-cancel" class="btn-ghost hidden">Hủy</button>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="js/lunar.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
