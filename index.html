@@ -27,7 +27,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=2.3.2" />
   <style>
     /* Mobile: 5 tab (home | cal | money | health | more). PC (>=1024px): giữ nguyên bố cục 3 cột. */
     @media (max-width: 1023.98px) {
@@ -329,43 +329,129 @@
 
     <!-- ===== CỘT 3: TIỀN BẠC & SỨC KHỎE ===== -->
     <div class="app-col space-y-4">
-      <section data-tab="money" class="card p-4">
-        <div class="mb-2 flex items-center justify-between">
-          <h2 class="sec-title">💰 Thu – Chi hôm nay</h2>
-          <span id="fin-days" class="badge">—</span>
-        </div>
-        <div class="rounded-2xl bg-white/[0.03] p-3">
-          <div class="text-xs text-slate-400">Hạn mức an toàn hôm nay · còn được tiêu</div>
-          <div id="fin-remain" class="my-1 text-3xl font-bold leading-none text-white">—</div>
-          <div class="mb-2 h-1.5 overflow-hidden rounded-full bg-white/5"><div id="fin-bar" class="h-full rounded-full bg-emerald-400 transition-all" style="width:0%"></div></div>
-          <div id="fin-detail" class="text-xs leading-relaxed text-slate-400"></div>
-        </div>
-        <form id="fin-quick-form" class="mt-3 flex gap-2">
-          <input id="fin-quick" class="input" placeholder="45k cafe · 40k com trua · +1500k freelance" maxlength="120" autocomplete="off" />
-          <button class="btn-primary shrink-0" type="submit">Ghi</button>
-        </form>
-        <p class="mt-1 text-[11px] text-slate-500">Không dấu “+” là khoản chi; có “+” là thu thêm. Bấm vào một dòng để sửa.</p>
-        <ul id="fin-list" class="mt-3 space-y-1.5"></ul>
-        <details id="fin-stats" class="mt-3 rounded-xl border border-white/5 p-3">
-          <summary class="cursor-pointer text-sm text-slate-300">📊 Thống kê chi tiêu tháng này</summary>
-          <div id="fin-stats-body" class="mt-3 space-y-2"></div>
-        </details>
-        <details id="fin-setup" class="mt-3 rounded-xl border border-white/5 p-3">
-          <summary class="cursor-pointer text-sm text-slate-300">⚙️ Thiết lập thu nhập & khoản cố định</summary>
-          <div class="mt-3 grid grid-cols-2 gap-2">
-            <label class="field"><span>Thu nhập chính / tháng</span><input id="fin-main" class="input" inputmode="decimal" placeholder="VD: 15tr" /></label>
-            <label class="field"><span>Thu nhập phụ (Freelance) / tháng</span><input id="fin-side" class="input" inputmode="decimal" placeholder="VD: 3tr" /></label>
-            <label class="field col-span-2"><span>Mục tiêu tiết kiệm cứng / tháng</span><input id="fin-goal" class="input" inputmode="decimal" placeholder="VD: 4tr" /></label>
+<div data-tab="money" class="space-y-4">
+        <!-- THẺ 1: THU – CHI HÔM NAY -->
+        <section class="card p-4">
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <h2 id="fin-title" class="sec-title">💰 Thu – Chi hôm nay</h2>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="fin-back-today" class="chip hidden !py-0.5 !text-[11px]">Về hôm nay</button>
+              <span id="fin-days" class="badge">—</span>
+            </div>
           </div>
-          <div class="mt-3 text-xs text-slate-400">Hóa đơn cố định / trả góp hàng tháng</div>
-          <ul id="bill-list" class="mt-1 space-y-1"></ul>
-          <form id="bill-form" class="mt-2 flex gap-2">
-            <input id="bill-name" class="input" placeholder="Tiền nhà, trả góp xe..." maxlength="60" />
-            <input id="bill-amount" class="input !w-24" inputmode="decimal" placeholder="3tr" />
-            <button class="btn-primary shrink-0" type="submit">+</button>
+
+          <!-- Thanh hạn mức an toàn -->
+          <div class="mb-3">
+            <div class="flex items-baseline justify-between text-xs text-slate-300">
+              <span>Hạn mức an toàn hôm nay: <b id="fin-limit-val" class="text-white">—</b></span>
+              <span id="fin-remain" class="hidden"></span>
+            </div>
+            <div class="my-1.5 h-2 overflow-hidden rounded-full bg-white/10">
+              <div id="fin-bar" class="h-full rounded-full bg-emerald-400 transition-all" style="width:0%"></div>
+            </div>
+            <div id="fin-detail" class="text-[11.5px] text-slate-400">Nhập thu nhập ở mục Thiết lập bên dưới để tính hạn mức.</div>
+          </div>
+
+          <!-- Ô nhập nhanh có nút gạt Chi / Thu -->
+          <form id="fin-quick-form" class="flex items-center gap-1.5">
+            <button type="button" id="fin-type-btn" class="fin-type-btn out shrink-0" title="Bấm để đổi Chi / Thu">
+              <span class="fin-type-icon">⊟</span>
+              <span id="fin-type-lbl">Chi</span>
+            </button>
+            <input id="fin-quick" class="input !py-2" placeholder="45k cafe · 40k cơm trưa..." maxlength="120" autocomplete="off" />
+            <button class="btn-primary shrink-0 !px-3.5 !py-2" type="submit">Ghi</button>
           </form>
-        </details>
-      </section>
+
+          <!-- Chọn hạng mục (không dùng chip món ăn kèm giá cố định) -->
+          <div class="mt-2 flex items-center gap-2">
+            <button type="button" id="fin-cat-btn" class="fin-chip shrink-0 !border-sky-400/40 !bg-sky-500/15 !text-sky-200">
+              <span id="fin-cat-cur">🍜 Ăn uống</span> ▾
+            </button>
+            <span class="min-w-0 text-[11px] leading-tight text-slate-500">Chỉ nhập số tiền thì lấy tên hạng mục làm nhãn. Gõ kèm tên món để tự nhận diện.</span>
+          </div>
+
+          <!-- Bảng chọn hạng mục (ẩn/hiện khi bấm nút hạng mục) -->
+          <div id="fin-cat-picker" class="mt-2 hidden grid grid-cols-4 gap-1.5 rounded-xl border border-white/10 bg-ink-900/90 p-2"></div>
+
+          <!-- Tóm tắt ngày đang chọn -->
+          <div class="mt-3 rounded-xl border border-white/5 bg-white/[0.03] p-2.5">
+            <div id="fin-day-sum-title" class="mb-2 text-xs font-medium text-slate-300">Tóm tắt hôm nay</div>
+            <div class="grid grid-cols-3 divide-x divide-white/10 text-center">
+              <div>
+                <div class="text-[11px] text-slate-400">Thu</div>
+                <div id="fin-day-in" class="mt-0.5 text-sm font-semibold text-emerald-400">+0đ</div>
+              </div>
+              <div>
+                <div class="text-[11px] text-slate-400">Chi</div>
+                <div id="fin-day-out" class="mt-0.5 text-sm font-semibold text-rose-400">-0đ</div>
+              </div>
+              <div>
+                <div class="text-[11px] text-slate-400">Còn lại</div>
+                <div id="fin-day-net" class="mt-0.5 text-sm font-semibold text-emerald-400">—</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Danh sách giao dịch của ngày đang chọn -->
+          <ul id="fin-list" class="mt-3 space-y-1.5"></ul>
+        </section>
+
+        <!-- THẺ 2: THỐNG KÊ THU – CHI (KIỂU MISA) -->
+        <section class="card p-4">
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <h2 class="sec-title">📊 Thống kê Thu – Chi</h2>
+            <div class="flex rounded-lg bg-white/5 p-0.5 text-[11px]">
+              <button type="button" class="fin-stab active" data-fstab="daily">Theo Ngày</button>
+              <button type="button" class="fin-stab" data-fstab="cat">Hạng mục</button>
+            </div>
+          </div>
+          <div class="relative mb-3 flex items-center justify-center text-xs text-slate-400">
+            <button type="button" id="fin-m-prev" class="icon-btn !h-7 !w-7" title="Tháng trước">◀</button>
+            <span id="fin-stat-month" class="mx-1 min-w-[6.5rem] text-center text-sm font-medium text-slate-200">Tháng —</span>
+            <button type="button" id="fin-m-next" class="icon-btn !h-7 !w-7" title="Tháng sau">▶</button>
+            <span id="fin-stat-count" class="absolute right-0 text-[11px] text-slate-500">0 khoản</span>
+          </div>
+
+          <!-- 3 ô tổng kết tháng -->
+          <div class="grid grid-cols-3 gap-2">
+            <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-2.5">
+              <div class="text-[11px] text-emerald-200/80">Tổng thu</div>
+              <div id="fin-m-in" class="mt-0.5 truncate text-sm font-bold text-emerald-400">+0đ</div>
+            </div>
+            <div class="rounded-xl border border-rose-500/20 bg-rose-500/10 p-2.5">
+              <div class="text-[11px] text-rose-200/80">Tổng chi</div>
+              <div id="fin-m-out" class="mt-0.5 truncate text-sm font-bold text-rose-400">-0đ</div>
+            </div>
+            <div class="rounded-xl border border-white/10 bg-white/[0.04] p-2.5">
+              <div class="text-[11px] text-slate-400">Còn dư</div>
+              <div id="fin-m-net" class="mt-0.5 truncate text-sm font-bold text-white">0đ</div>
+            </div>
+          </div>
+
+          <!-- Biểu đồ cột SVG từng ngày trong tháng -->
+          <div id="fin-chart-wrap" class="mt-3"></div>
+
+          <!-- Cơ cấu hạng mục 2 cột -->
+          <div id="fin-stats-body" class="mt-3"></div>
+
+          <!-- Thiết lập thu nhập & hóa đơn cố định -->
+          <details id="fin-setup" class="mt-4 rounded-xl border border-white/5 p-3">
+            <summary class="cursor-pointer text-sm text-slate-300">⚙️ Thiết lập thu nhập & khoản cố định</summary>
+            <div class="mt-3 grid grid-cols-2 gap-2">
+              <label class="field"><span>Thu nhập chính / tháng</span><input id="fin-main" class="input" inputmode="decimal" placeholder="VD: 15tr" /></label>
+              <label class="field"><span>Thu nhập phụ (Freelance) / tháng</span><input id="fin-side" class="input" inputmode="decimal" placeholder="VD: 3tr" /></label>
+              <label class="field col-span-2"><span>Mục tiêu tiết kiệm cứng / tháng</span><input id="fin-goal" class="input" inputmode="decimal" placeholder="VD: 4tr" /></label>
+            </div>
+            <div class="mt-3 text-xs text-slate-400">Hóa đơn cố định / trả góp hàng tháng</div>
+            <ul id="bill-list" class="mt-1 space-y-1"></ul>
+            <form id="bill-form" class="mt-2 flex gap-2">
+              <input id="bill-name" class="input" placeholder="Tiền nhà, trả góp xe..." maxlength="60" />
+              <input id="bill-amount" class="input !w-24" inputmode="decimal" placeholder="3tr" />
+              <button class="btn-primary shrink-0" type="submit">+</button>
+            </form>
+          </details>
+        </section>
+      </div>
 
       <section data-tab="health" class="card p-4">
         <div class="mb-1 flex items-center justify-between gap-2">
@@ -574,8 +660,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
-  <script src="js/lunar.js"></script>
-  <script src="js/db.js"></script>
-  <script src="js/app.js"></script>
+  <!-- Thứ tự cố định, KHÔNG dùng async/defer: lunar.js -> db.js -> app.js -->
+  <script src="js/lunar.js?v=2.3.2"></script>
+  <script src="js/db.js?v=2.3.2"></script>
+  <script src="js/app.js?v=2.3.2"></script>
 </body>
 </html>
