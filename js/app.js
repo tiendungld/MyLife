@@ -1,5 +1,5 @@
 /* AppMyLife — logic chính (Vanilla JS) · v2.1: Trang chủ mobile, streak, tổng kết, PIN */
-(function () {
+function appMyLifeMain() {
   'use strict';
   const L = window.Lunar;
 
@@ -54,7 +54,17 @@
   let pendingImport = null;
   let deferredInstall = null;
 
-  function setView(jd) { const [, m, y] = L.jdToDate(jd); viewM = m; viewY = y; }
+  const validJd = (v) => Number.isFinite(v) && v > 0;
+  // Luôn đảm bảo todayJd / selJd / tháng đang xem hợp lệ (không NaN, không undefined)
+  function fixDates() {
+    if (!validJd(todayJd)) { const t = new Date(); todayJd = L.jdFromDate(t.getDate(), t.getMonth() + 1, t.getFullYear()); }
+    if (!validJd(selJd)) selJd = todayJd;
+    if (!Number.isFinite(viewM) || !Number.isFinite(viewY) || viewM < 1 || viewM > 12 || viewY < 1800 || viewY > 2199) setView(selJd);
+  }
+  function setView(jd) {
+    if (!validJd(jd)) jd = validJd(selJd) ? selJd : (validJd(todayJd) ? todayJd : L.todayJdVN());
+    const [, m, y] = L.jdToDate(jd); viewM = m; viewY = y;
+  }
   setView(todayJd);
 
   function save(immediate) {
@@ -91,7 +101,7 @@
     st.fin = {
       main: +f.main || 0, side: +f.side || 0, goal: +f.goal || 0,
       bills: arr(f.bills).map((b) => ({ ...b, amount: +b.amount || 0 })).filter((b) => b.name && b.amount > 0),
-      tx: arr(f.tx).map((t) => ({ ...t, amount: +t.amount || 0, type: t.type === 'in' ? 'in' : 'out', label: String(t.label || '') }))
+     tx: arr(f.tx).map((t) => ({ ...t, amount: +t.amount || 0, type: t.type === 'in' ? 'in' : 'out', label: String(t.label || ''), cat: t.cat ? String(t.cat) : '' }))
         .filter((t) => t.amount > 0 && DK.test(t.date)),
     };
     const h = raw.health && typeof raw.health === 'object' ? raw.health : {};
@@ -154,6 +164,8 @@
 
   /* ================= Lịch tháng ================= */
   function renderCalendar() {
+    fixDates();
+    $('#cal-title').textContent = `Tháng ${pad(viewM)}, ${viewY}`; // đặt tiêu đề trước để luôn hiện dù phần vẽ lưới có lỗi
     const first = L.jdFromDate(1, viewM, viewY);
     const offset = (L.weekday(first) + 6) % 7; // tuần bắt đầu Thứ 2
     const start = first - offset;
@@ -198,7 +210,7 @@
       </button>`;
     }
     $('#cal-grid').innerHTML = html;
-    $('#cal-title').textContent = `Tháng ${viewM}, ${viewY}`;
+    $('#cal-title').textContent = `Tháng ${pad(viewM)}, ${viewY}`;
 
     // Phụ đề: các tháng âm trong tháng dương đang xem
     const lA = L.lunarOfJd(first), lB = L.lunarOfJd(first + daysInMonth - 1);
@@ -621,7 +633,47 @@
     renderWeather();
   }
 
-  /* ================= Thu – Chi: hạn mức an toàn mỗi ngày ================= */
+  /* ================= Thu – Chi: MISA style + Hạn mức an toàn ================= */
+  const FIN_CATS = [
+    { id: 'food',   icon: '🍜', name: 'Ăn uống',      color: '#10b981', kw: /cafe|ca phe|coffee|com|pho|bun|xoi|banh|tra|nuoc|dua|uc ga|trung|an |nhau|lau|nuong|sua|trai cay|chuoi/ },
+    { id: 'move',   icon: '⛽', name: 'Di chuyển',    color: '#f59e0b', kw: /xang|xe|grab|gui xe|rua xe|nhot|ve |tau|bay|taxi|do xang/ },
+    { id: 'home',   icon: '🏠', name: 'Nhà cửa/Trọ',  color: '#fbbf24', kw: /nha|tro|dien|nuoc|mang|wifi|internet|gas|rac|gop/ },
+    { id: 'health', icon: '💪', name: 'Sức khỏe/Gym', color: '#38bdf8', kw: /gym|thuoc|kham|whey|tap|cat toc|goi dau|my pham/ },
+    { id: 'fun',    icon: '🎉', name: 'Giải trí/Date',color: '#f472b6', kw: /date|hen ho|phim|game|steam|cs2|bieu|tang|du lich|choi/ },
+    { id: 'shop',   icon: '🛒', name: 'Mua sắm',      color: '#a78bfa', kw: /mua|ao|quan|giay|shopee|lazada|tiki|do dung|phu kien/ },
+    { id: 'income', icon: '💰', name: 'Thu nhập',     color: '#34d399', kw: /luong|freelance|thuong|hoan|lai|ban |thu / },
+    { id: 'other',  icon: '📦', name: 'Khác',         color: '#94a3b8', kw: null },
+  ];
+  const CAT_MAP = Object.fromEntries(FIN_CATS.map((c) => [c.id, c]));
+  let finInputType = 'out';
+  let finInputCat = 'food';
+  let finCatManual = false;
+  let finStatTab = 'daily';
+
+  function detectCat(label, type) {
+    if (type === 'in') return 'income';
+    const f = fold(label);
+    for (const c of FIN_CATS) {
+      if (c.kw && c.kw.test(f)) return c.id;
+    }
+    return 'other';
+  }
+  function getTxCat(t) {
+    return (t.cat && CAT_MAP[t.cat]) ? CAT_MAP[t.cat] : CAT_MAP[detectCat(t.label, t.type)];
+  }
+  function updateFinInputUI() {
+    const btn = $('#fin-type-btn'), lbl = $('#fin-type-lbl');
+    if (btn) {
+      btn.classList.toggle('in', finInputType === 'in');
+      btn.classList.toggle('out', finInputType !== 'in');
+      btn.querySelector('.fin-type-icon').textContent = finInputType === 'in' ? '⊞' : '⊟';
+    }
+    if (lbl) lbl.textContent = finInputType === 'in' ? 'Thu' : 'Chi';
+    const c = CAT_MAP[finInputCat] || CAT_MAP.other;
+    if ($('#fin-cat-cur')) $('#fin-cat-cur').textContent = `${c.icon} ${c.name}`;
+    $$('.fin-cat-opt').forEach((b) => b.classList.toggle('on', b.dataset.fcat === finInputCat));
+  }
+
   // Hiểu: "45k", "45", "1.5tr", "1500k", "45.000", "+1500k freelance"
   function parseAmt(s) {
     const m = String(s).trim().match(/^([+\-−])?\s*(\d+(?:[.,]\d+)*)\s*(k|nghìn|ngàn|tr|triệu|m|đ|d)?(?=\s|$)\s*(.*)$/i);
@@ -629,8 +681,8 @@
     const unit = (m[3] || '').toLowerCase(), n = m[2];
     let v = unit && !/^\d{1,3}([.,]\d{3})+$/.test(n) ? parseFloat(n.replace(',', '.')) : +n.replace(/[.,]/g, '');
     v *= /^(k|nghìn|ngàn)$/.test(unit) ? 1e3 : /^(tr|triệu|m)$/.test(unit) ? 1e6 : 1;
-    if (!unit && v > 0 && v < 1000) v *= 1000; // "45 cafe" => 45.000đ
-    return { sign: m[1] === '+' ? '+' : '-', value: Math.round(v), rest: m[4].trim() };
+    if (!unit && v > 0 && v < 1000) v *= 1000;
+    return { sign: m[1] === '+' ? '+' : (m[1] ? '-' : null), value: Math.round(v), rest: m[4].trim() };
   }
 
   function finStats() {
@@ -649,45 +701,76 @@
     return { left, extra, income, bills, fixed, budget, spentBefore, spentToday, limit, remain: limit - spentToday };
   }
 
-  function setVal(sel, v) { const el = $(sel); if (document.activeElement !== el) el.value = v == null ? '' : v; }
+  function setVal(sel, v) { const el = $(sel); if (el && document.activeElement !== el) el.value = v == null ? '' : v; }
 
   function renderFinance() {
     const s = finStats(), f = S.fin, has = s.income > 0;
+    const isToday = selJd === todayJd;
+    const [sd, sm] = L.jdToDate(selJd);
+    const sk = keyOf(selJd);
+
+    $('#fin-title').textContent = isToday ? '💰 Thu – Chi hôm nay' : `💰 Thu – Chi ngày ${pad(sd)}/${pad(sm)}`;
+    $('#fin-back-today').classList.toggle('hidden', isToday);
     $('#fin-days').textContent = `Còn ${s.left} ngày`;
-    $('#fin-remain').textContent = has ? money(s.remain) : '—';
-    $('#fin-remain').className = 'my-1 text-3xl font-bold leading-none ' + (!has ? 'text-slate-500' : s.remain < 0 ? 'text-rose-400' : s.remain < s.limit * 0.25 ? 'text-amber-300' : 'text-emerald-300');
+
+    // Hạn mức an toàn hôm nay
+    $('#fin-limit-val').textContent = has ? money(s.limit) : 'Chưa thiết lập';
     const pct = has && s.limit > 0 ? Math.min(100, s.spentToday / s.limit * 100) : (s.spentToday > 0 ? 100 : 0);
     $('#fin-bar').style.width = pct + '%';
-    $('#fin-bar').className = 'h-full rounded-full transition-all ' + (has && s.remain < 0 ? 'bg-rose-400' : pct > 75 ? 'bg-amber-400' : 'bg-emerald-400');
+    $('#fin-bar').className = 'h-full rounded-full transition-all ' + (has && s.remain < 0 ? 'bg-rose-500' : pct > 75 ? 'bg-amber-400' : 'bg-emerald-400');
     $('#fin-detail').innerHTML = has
-      ? `Hạn mức hôm nay <b class="text-slate-200">${money(s.limit)}</b> · đã tiêu <b class="text-slate-200">${money(s.spentToday)}</b>
-         <br>Thu tháng ${money(s.income)} − cố định ${money(s.fixed)} (hóa đơn ${short(s.bills)} + tiết kiệm ${short(f.goal)}) = ${money(s.budget)}; đã chi trước hôm nay ${money(s.spentBefore)}.`
-      : 'Nhập thu nhập ở mục Thiết lập bên dưới để tính hạn mức.';
-    const tk = keyOf(todayJd);
-    const today = f.tx.filter((t) => t.date === tk).sort((a, b) => b.createdAt - a.createdAt);
-    $('#fin-list').innerHTML = today.length ? today.map((t) => `
-      <li class="item cursor-pointer !py-1.5" data-tx-edit="${t.id}" title="Bấm để sửa">
-        <span class="text-sm">${t.type === 'in' ? '🟢' : '🔴'}</span>
-        <div class="min-w-0 flex-1 truncate text-sm text-slate-200">${esc(t.label)}</div>
-        <b class="text-sm ${t.type === 'in' ? 'text-emerald-300' : 'text-slate-100'}">${t.type === 'in' ? '+' : '−'}${short(t.amount)}</b>
-        <button class="icon-btn !h-7 !w-7" data-tx-del="${t.id}" title="Xóa">🗑️</button>
-      </li>`).join('') : '<li class="py-2 text-center text-xs text-slate-500">Hôm nay chưa ghi khoản nào. Gõ thử “45k cafe”.</li>';
+      ? `Đã tiêu <b class="${s.remain >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${money(s.spentToday)}</b> · ${s.remain >= 0 ? `Còn dư <b class="text-emerald-400">${money(s.remain)}</b>` : `Vượt <b class="text-rose-400">${money(-s.remain)}</b>`}`
+      : 'Nhập thu nhập ở mục Thiết lập bên dưới để tính hạn mức ngày.';
+
+    // Tóm tắt ngày đang chọn
+    const dayTx = f.tx.filter((t) => t.date === sk).sort((a, b) => b.createdAt - a.createdAt);
+    const dayIn = dayTx.filter((t) => t.type === 'in').reduce((sum, t) => sum + t.amount, 0);
+    const dayOut = dayTx.filter((t) => t.type === 'out').reduce((sum, t) => sum + t.amount, 0);
+    const dayNet = dayIn - dayOut; // Còn lại trong ngày = Tổng thu − Tổng chi
+
+    $('#fin-day-sum-title').textContent = isToday ? `Tóm tắt hôm nay (${pad(sd)}/${pad(sm)})` : `Tóm tắt ngày ${pad(sd)}/${pad(sm)}`;
+    $('#fin-day-in').textContent = '+' + money(dayIn);
+    $('#fin-day-out').textContent = '-' + money(dayOut);
+    $('#fin-day-net').textContent = (dayNet >= 0 ? '+' : '-') + money(Math.abs(dayNet));
+    $('#fin-day-net').className = 'mt-0.5 text-sm font-semibold ' + (dayNet >= 0 ? 'text-emerald-400' : 'text-rose-400');
+
+    // Danh sách giao dịch ngày đang chọn
+    $('#fin-list').innerHTML = dayTx.length ? dayTx.map((t) => {
+      const cat = getTxCat(t);
+      return `<li class="flex cursor-pointer items-center gap-2.5 rounded-lg px-1 py-1.5 hover:bg-white/[0.04]" data-tx-edit="${t.id}" title="Bấm để sửa">
+        <span class="w-6 shrink-0 text-center text-lg leading-none">${cat.icon}</span>
+        <div class="min-w-0 flex-1">
+          <div class="truncate text-sm text-slate-100">${esc(t.label)}</div>
+          <div class="text-[11px] text-slate-400">${cat.name}</div>
+        </div>
+        <b class="text-sm font-semibold ${t.type === 'in' ? 'text-emerald-400' : 'text-rose-400'}">${t.type === 'in' ? '+' : '-'}${money(t.amount)}</b>
+        <button class="icon-btn !h-6 !w-6 shrink-0 opacity-40 hover:opacity-100" data-tx-del="${t.id}" title="Xóa">🗑️</button>
+      </li>`;
+    }).join('') : `<li class="py-3 text-center text-xs text-slate-500">${isToday ? 'Hôm nay chưa ghi khoản nào. Gõ thử “45k cafe” hoặc bấm chip gợi ý.' : 'Ngày này không có giao dịch nào.'}</li>`;
+
+    // Thiết lập thu nhập & hóa đơn
     setVal('#fin-main', f.main || ''); setVal('#fin-side', f.side || ''); setVal('#fin-goal', f.goal || '');
-    ['#fin-main', '#fin-side', '#fin-goal'].forEach((id) => { const el = $(id); if (el.value && document.activeElement !== el) el.value = VND.format(+el.value.replace(/\D/g, '')); });
+    ['#fin-main', '#fin-side', '#fin-goal'].forEach((id) => { const el = $(id); if (el && el.value && document.activeElement !== el) el.value = VND.format(+el.value.replace(/\D/g, '')); });
     $('#bill-list').innerHTML = f.bills.length ? f.bills.map((b) => `
       <li class="flex items-center gap-2 text-xs text-slate-300"><span class="min-w-0 flex-1 truncate">${esc(b.name)}</span><b>${money(b.amount)}</b>
         <button class="icon-btn !h-7 !w-7" data-bill-del="${b.id}" title="Xóa">🗑️</button></li>`).join('') : '<li class="text-xs text-slate-500">Chưa có hóa đơn cố định / trả góp.</li>';
-    renderFinStats(); renderHub();
+
+    updateFinInputUI();
+    renderFinStats();
+    renderHub();
   }
 
-  function addTx(text) {
+  function addTx(text, forcedType, forcedCat, jd) {
     const p = parseAmt(text);
     if (!p || !p.value) { toast('❌ Chưa hiểu số tiền. VD: 45k cafe · +1500k freelance'); return false; }
-    const type = p.sign === '+' ? 'in' : 'out';
-    S.fin.tx.push({ id: uid(), date: keyOf(todayJd), type, amount: p.value, label: p.rest || (type === 'in' ? 'Thu nhập' : 'Chi tiêu'), createdAt: Date.now(), updatedAt: Date.now() });
+    const type = p.sign === '+' ? 'in' : (p.sign === '-' ? 'out' : (forcedType || 'out'));
+    let cat = forcedCat && CAT_MAP[forcedCat] ? forcedCat : (p.rest ? detectCat(p.rest, type) : (type === 'in' ? 'income' : 'other'));
+    if (type === 'in') cat = 'income'; else if (cat === 'income') cat = 'other';
+    const label = p.rest || (cat === 'other' && !forcedCat ? (type === 'in' ? 'Thu nhập' : 'Chi tiêu') : CAT_MAP[cat].name);
+    S.fin.tx.push({ id: uid(), date: keyOf(jd == null ? selJd : jd), type, amount: p.value, label, cat, createdAt: Date.now(), updatedAt: Date.now() });
     save(); renderFinance();
     const s = finStats();
-    toast(`${type === 'in' ? '＋' : '−'}${short(p.value)} ${p.rest || ''} · còn được tiêu hôm nay ${short(s.remain)}`);
+    toast(`${type === 'in' ? '＋' : '−'}${short(p.value)} ${label}${s.income > 0 ? ' · còn được tiêu hôm nay ' + short(s.remain) : ''}`);
     return true;
   }
 
@@ -890,7 +973,44 @@
     };
 
     // Thu – Chi
-    $('#fin-quick-form').onsubmit = (e) => { e.preventDefault(); if (addTx($('#fin-quick').value)) $('#fin-quick').value = ''; };
+    // Thu – Chi: nút gạt Chi/Thu, hạng mục, chip 1 chạm, tab thống kê, nhảy ngày
+    const guessCat = () => {
+      const v = $('#fin-quick').value, p = parseAmt(v), label = (p ? p.rest : v).trim();
+      finInputCat = finInputType === 'in' ? 'income' : (label ? detectCat(label, 'out') : 'food');
+    };
+    $('#fin-cat-picker').innerHTML = FIN_CATS.map((c) => `<button type="button" class="fin-cat-opt" data-fcat="${c.id}"><span class="text-lg leading-none">${c.icon}</span><span class="text-center leading-tight">${c.name}</span></button>`).join('');
+    $('#fin-quick-form').onsubmit = (e) => {
+      e.preventDefault();
+      const pv = parseAmt($('#fin-quick').value), noLabel = pv && !pv.rest;
+      if (addTx($('#fin-quick').value, finInputType, (finCatManual || noLabel) ? finInputCat : null)) {
+        $('#fin-quick').value = ''; finCatManual = false; guessCat(); updateFinInputUI();
+      }
+    };
+    $('#fin-quick').oninput = () => {
+      const p = parseAmt($('#fin-quick').value);
+      if (p && p.sign) finInputType = p.sign === '+' ? 'in' : 'out'; // gõ +/- thì tự gạt Thu/Chi
+      if (!finCatManual) guessCat();
+      updateFinInputUI();
+    };
+    $('#fin-type-btn').onclick = () => { finInputType = finInputType === 'in' ? 'out' : 'in'; finCatManual = false; guessCat(); updateFinInputUI(); };
+    $('#fin-cat-btn').onclick = () => $('#fin-cat-picker').classList.toggle('hidden');
+    $('#fin-cat-picker').onclick = (e) => {
+      const b = e.target.closest('[data-fcat]'); if (!b) return;
+      finInputCat = b.dataset.fcat; finCatManual = true;
+      if (finInputCat === 'income') finInputType = 'in'; else if (finInputType === 'in') finInputType = 'out';
+      updateFinInputUI(); $('#fin-cat-picker').classList.add('hidden');
+    };
+    const shiftMonth = (delta) => {
+      const [, m, y] = L.jdToDate(selJd); let nm = m + delta, ny = y;
+      if (nm < 1) { nm = 12; ny--; } else if (nm > 12) { nm = 1; ny++; }
+      const target = L.jdFromDate(1, nm, ny);
+      if (validJd(target)) selectDate(target); // về ngày 1 của tháng đó, vẽ lại Lịch + Thống kê
+    };
+    $('#fin-m-prev').onclick = () => shiftMonth(-1);
+    $('#fin-m-next').onclick = () => shiftMonth(1);
+    $$('.fin-stab').forEach((b) => (b.onclick = () => { finStatTab = b.dataset.fstab; renderFinStats(); }));
+    $('#fin-back-today').onclick = () => selectDate(todayJd);
+    $('#fin-chart-wrap').onclick = (e) => { const g = e.target.closest('[data-fin-bar]'); if (g) selectDate(+g.dataset.finBar); };
     $('#fin-list').onclick = (e) => {
       const b = e.target.closest('[data-tx-del]');
       if (b) { S.fin.tx = S.fin.tx.filter((t) => t.id !== b.dataset.txDel); save(); renderFinance(); return; }
@@ -901,7 +1021,10 @@
       if (v == null) return;
       const p = parseAmt(v);
       if (!p || !p.value) { toast('❌ Số tiền không hợp lệ'); return; }
-      t.type = p.sign === '+' ? 'in' : 'out'; t.amount = p.value; if (p.rest) t.label = p.rest; t.updatedAt = Date.now();
+      const oldLabel = t.label, oldType = t.type;
+      t.type = p.sign === '+' ? 'in' : 'out'; t.amount = p.value; if (p.rest) t.label = p.rest;
+      if (t.type !== oldType || t.label !== oldLabel || !t.cat) t.cat = detectCat(t.label, t.type); // giữ nguyên hạng mục nếu chỉ sửa số tiền
+      t.updatedAt = Date.now();
       save(); renderFinance(); toast('✅ Đã sửa khoản thu-chi');
     };
     [['#fin-main', 'main'], ['#fin-side', 'side'], ['#fin-goal', 'goal']].forEach(([sel, f]) => {
@@ -1021,21 +1144,126 @@
       : '<li class="py-3 text-center text-sm text-slate-500">Hôm nay chưa có việc nào 🌿</li>';
   }
 
-  /* ================= v2.1: Thống kê chi tiêu theo nhãn ================= */
+  /* ================= v2.3: Thống kê Thu – Chi kiểu MISA ================= */
+  const shortK = (n) => VND.format(Math.round(n / 1000)) + 'k';
   function renderFinStats() {
-    const mk = keyOf(todayJd).slice(0, 7), g = new Map(); let total = 0, n = 0;
+    const [selD, m, y] = L.jdToDate(selJd);
+    const mk = `${y}-${pad(m)}`;
+    const daysInMonth = new Date(y, m, 0).getDate();
+    const s = finStats();
+
+    const dailyOut = new Array(daysInMonth + 1).fill(0);
+    const catTotals = new Map();
+    let totalIn = S.fin.main + S.fin.side;
+    let totalOut = 0, txCount = 0;
+
     for (const t of S.fin.tx) {
-      if (t.type !== 'out' || !t.date.startsWith(mk)) continue;
-      total += t.amount; n++;
-      const w = t.label === 'Chi tiêu' ? 'khác' : (t.label.trim().split(/\s+/)[0] || 'khác').toLowerCase(), k = fold(w);
-      const o = g.get(k) || { name: w, sum: 0, n: 0 }; o.sum += t.amount; o.n++; g.set(k, o);
+      if (!t.date.startsWith(mk)) continue;
+      txCount++;
+      const dayNum = +t.date.slice(8, 10);
+      if (t.type === 'in') {
+        totalIn += t.amount;
+      } else {
+        totalOut += t.amount;
+        if (dayNum >= 1 && dayNum <= daysInMonth) dailyOut[dayNum] += t.amount;
+        const c = getTxCat(t);
+        const o = catTotals.get(c.id) || { ...c, sum: 0, n: 0 };
+        o.sum += t.amount; o.n++;
+        catTotals.set(c.id, o);
+      }
     }
-    const top = Array.from(g.values()).sort((a, b) => b.sum - a.sum).slice(0, 7);
-    $('#fin-stats-body').innerHTML = top.length ? top.map((o) => `
-      <div><div class="flex justify-between text-xs"><span class="text-slate-200">${esc(o.name)} <span class="text-slate-500">×${o.n}</span></span><span class="text-slate-300">${short(o.sum)} · ${Math.round(o.sum / total * 100)}%</span></div>
-        <div class="mt-0.5 h-1.5 overflow-hidden rounded-full bg-white/5"><div class="h-full rounded-full bg-sky-400/80" style="width:${Math.max(3, o.sum / top[0].sum * 100)}%"></div></div></div>`).join('')
-      + `<div class="pt-1 text-[11px] text-slate-500">Tổng chi tháng này: ${money(total)} · ${n} khoản</div>`
-      : '<div class="text-xs text-slate-500">Chưa có khoản chi nào trong tháng này.</div>';
+
+    const net = totalIn - totalOut;
+    $('#fin-stat-month').textContent = `Tháng ${pad(m)}/${y}`;
+    $('#fin-stat-count').textContent = `${txCount} khoản`;
+    $('#fin-m-in').textContent = '+' + money(totalIn);
+    $('#fin-m-out').textContent = '-' + money(totalOut);
+    $('#fin-m-net').textContent = (net >= 0 ? '+' : '') + money(net);
+    $('#fin-m-net').className = 'mt-0.5 truncate text-sm font-bold ' + (net >= 0 ? 'text-white' : 'text-rose-400');
+
+    $$('.fin-stab').forEach((b) => b.classList.toggle('active', b.dataset.fstab === finStatTab));
+
+    // 1. Biểu đồ cột SVG từng ngày trong tháng
+    const chartWrap = $('#fin-chart-wrap');
+    if (finStatTab === 'daily') {
+      const limit = s.income > 0 && s.limit > 0 ? s.limit : 0;
+      const maxVal = Math.max(limit * 1.25, ...dailyOut, 100000);
+      const W = 320, H = 92, padT = 18, padB = 16, plotH = H - padT - padB;
+      const colW = W / daysInMonth;
+      const barW = Math.max(4, colW * 0.62);
+      const yOf = (v) => padT + plotH - (v / maxVal) * plotH;
+
+      let svg = `<svg viewBox="0 0 ${W} ${H}" class="w-full overflow-visible select-none">`;
+      if (limit > 0) {
+        const ly = yOf(limit).toFixed(1);
+        svg += `<line x1="0" y1="${ly}" x2="${W}" y2="${ly}" stroke="rgba(148,163,184,.35)" stroke-dasharray="3 3" stroke-width="1"/>`;
+        svg += `<text x="${W}" y="${Math.max(9, ly - 3)}" text-anchor="end" fill="#94a3b8" font-size="8.5">Hạn mức ${shortK(limit)}/ngày</text>`;
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const val = dailyOut[d];
+        const x = ((d - 1) * colW + (colW - barW) / 2).toFixed(1);
+        const h = val > 0 ? Math.max(3, (val / maxVal) * plotH) : 2;
+        const y = (padT + plotH - h).toFixed(1);
+        const isSel = d === selD;
+        const over = limit > 0 && val > limit;
+        const fill = val === 0 ? 'rgba(255,255,255,.08)' : over ? (val > limit * 1.3 ? '#ef4444' : '#f59e0b') : '#10b981';
+        const jd = L.jdFromDate(d, m, y);
+        svg += `<g class="cursor-pointer" data-fin-bar="${jd}">
+          <rect x="${((d - 1) * colW).toFixed(1)}" y="0" width="${colW.toFixed(1)}" height="${H}" fill="${isSel ? 'rgba(255,255,255,.06)' : 'transparent'}"/>
+          <rect x="${x}" y="${y}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${fill}" ${isSel ? 'stroke="#ffffff" stroke-width="1.2"' : ''}/>`;
+        if (d === 1 || d === daysInMonth || d % 5 === 0) {
+          svg += `<text x="${((d - 0.5) * colW).toFixed(1)}" y="${H - 3}" text-anchor="middle" fill="${isSel ? '#fff' : '#64748b'}" font-size="8">${pad(d)}</text>`;
+        }
+        svg += `</g>`;
+      }
+
+      // Tooltip cho ngày đang chọn
+      const selVal = dailyOut[selD] || 0;
+      const tipText = `${pad(selD)}/${pad(m)}: ${shortK(selVal)}`;
+      const tx = Math.min(W - 42, Math.max(42, (selD - 0.5) * colW));
+      svg += `<g pointer-events="none">
+        <rect x="${(tx - 38).toFixed(1)}" y="0" width="76" height="14" rx="4" fill="#1e293b" stroke="rgba(255,255,255,.15)" stroke-width="0.7"/>
+        <text x="${tx.toFixed(1)}" y="10" text-anchor="middle" fill="#f8fafc" font-size="8.5" font-weight="600">${tipText}</text>
+      </g></svg>`;
+      chartWrap.innerHTML = svg;
+    } else {
+      chartWrap.innerHTML = '';
+    }
+
+    // 2. Cơ cấu hạng mục (2 cột trên tab Theo Ngày, hoặc danh sách chi tiết trên tab Hạng mục)
+    const cats = Array.from(catTotals.values()).sort((a, b) => b.sum - a.sum);
+    if (!cats.length) {
+      $('#fin-stats-body').innerHTML = '<div class="py-2 text-center text-xs text-slate-500">Chưa có khoản chi nào trong tháng này.</div>';
+      return;
+    }
+    if (finStatTab === 'daily') {
+      $('#fin-stats-body').innerHTML = `<div class="grid grid-cols-2 gap-x-4 gap-y-2.5">${cats.slice(0, 6).map((c) => {
+        const p = Math.round(c.sum / totalOut * 100);
+        return `<div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="truncate text-slate-200">${c.icon} ${c.name}</span>
+            <span class="shrink-0 text-[11px] text-slate-300">${shortK(c.sum)} <span class="text-slate-500">(${p}%)</span></span>
+          </div>
+          <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-white/5">
+            <div class="h-full rounded-full" style="width:${Math.max(4, p)}%;background:${c.color}"></div>
+          </div>
+        </div>`;
+      }).join('')}</div>`;
+    } else {
+      $('#fin-stats-body').innerHTML = `<div class="space-y-2.5">${cats.map((c) => {
+        const p = Math.round(c.sum / totalOut * 100);
+        return `<div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-200">${c.icon} ${c.name} <span class="text-slate-500">(${c.n} khoản)</span></span>
+            <span class="font-medium text-slate-100">${money(c.sum)} · ${p}%</span>
+          </div>
+          <div class="mt-1 h-2 overflow-hidden rounded-full bg-white/5">
+            <div class="h-full rounded-full" style="width:${Math.max(4, p)}%;background:${c.color}"></div>
+          </div>
+        </div>`;
+      }).join('')}</div>`;
+    }
   }
 
   /* ================= v2.1: Tổng kết 7 / 30 ngày ================= */
@@ -1127,7 +1355,7 @@
       e.preventDefault();
       const text = $('#hub-quick').value.trim(); if (!text) return;
       const m = smartMoney(text);
-      if (m) { if (!addTx(m)) return; }
+      if (m) { if (!addTx(m, null, null, todayJd)) return; }
       else { addTask(text.slice(0, 200), '', 2, todayJd); toast('✅ Đã thêm vào việc hôm nay'); }
       $('#hub-quick').value = ''; renderHub();
     };
@@ -1173,10 +1401,20 @@
   }
 
   /* ================= Render tổng ================= */
-  function renderDayRelated() { renderCalendar(); renderDayDetail(); renderTasks(); renderJournal(); renderHealth(); }
-  function renderAll() { renderHeader(); renderDayRelated(); renderAlerts(); renderEvents(); renderInbox(); renderFinance(); renderBackupWarn(); renderStorage(); }
+  // Mỗi khối vẽ độc lập: 1 khối lỗi không làm dừng các khối còn lại (đặc biệt là tiêu đề lịch)
+  const safely = (fn) => { try { return fn(); } catch (e) { console.error('[render] ' + (fn.name || 'fn') + ' lỗi:', e); } };
+  function renderDayRelated() {
+    fixDates();
+    [renderCalendar, renderDayDetail, renderTasks, renderJournal, renderHealth, renderFinance].forEach(safely);
+  }
+  function renderAll() {
+    fixDates();
+    [renderHeader, renderDayRelated, renderAlerts, renderEvents, renderInbox, renderFinance, renderBackupWarn, renderStorage].forEach(safely);
+  }
 
   function selectDate(jd) {
+    fixDates();
+    if (!validJd(jd)) jd = todayJd;
     selJd = jd;
     setView(jd);
     setEventFormDefaults(jd);
@@ -1500,9 +1738,7 @@
 
   /* ================= Khởi động ================= */
   async function init() {
-    bind();
-    bindExtra();
-    bindV21();
+    [bind, bindExtra, bindV21].forEach((fn) => { try { fn(); } catch (e) { console.error('[init] ' + fn.name + ' lỗi:', e); } });
     try { PIN = (await DB.get('pin')) || null; } catch (e) { PIN = null; }
     if (PIN && PIN.hash) openLock('unlock'); else PIN = null;
     renderPinStatus();
@@ -1531,6 +1767,21 @@
       }, { once: true });
     }
   }
-
+window.renderAll = renderAll; // để Firebase Sync gọi vẽ lại giao diện
   init();
+}
+
+// Khởi động an toàn: đợi DOM + lunar.js + db.js sẵn sàng (tối đa ~6 giây) rồi mới chạy app
+(function boot() {
+  let tries = 0;
+  const go = () => {
+    if (window.Lunar && window.DB) return appMyLifeMain();
+    if (++tries > 60) {
+      console.error('[AppMyLife] Không nạp được js/lunar.js hoặc js/db.js — hãy tải lại trang.');
+      const t = document.getElementById('cal-title'); if (t) t.textContent = 'Lỗi tải thư viện — hãy tải lại trang';
+      return;
+    }
+    setTimeout(go, 100);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 })();
