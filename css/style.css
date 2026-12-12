@@ -17,17 +17,19 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
   .app-col::-webkit-scrollbar { width: 6px; }
   .app-col::-webkit-scrollbar-thumb { background: #263045; border-radius: 6px; }
 }
-/* Điện thoại: chỉ hiện section thuộc tab đang chọn */
+/* Điện thoại: 5 tab (home | cal | money | health | more); PC giữ nguyên 3 cột */
 @media (max-width: 1023.98px) {
-  [data-tab] { display: none; }
+  .app-col { display: contents; }
+  [data-tab] { display: none !important; }
+  body[data-active="home"] [data-tab="home"],
   body[data-active="cal"] [data-tab="cal"],
-  body[data-active="tasks"] [data-tab="tasks"],
-  body[data-active="journal"] [data-tab="journal"],
-  body[data-active="events"] [data-tab="events"] { display: block; animation: fadeIn .18s ease; }
-  .app-col:has(> [data-tab]:only-child) { margin: 0; }
-  .app-main > .app-col { margin-top: 0 !important; }
-  .app-main { gap: 0; }
+  body[data-active="money"] [data-tab="money"],
+  body[data-active="health"] [data-tab="health"],
+  body[data-active="more"] [data-tab="more"] { display: block !important; animation: fadeIn .18s ease; }
+  [data-o="1"] { order: 1; } [data-o="2"] { order: 2; } [data-o="3"] { order: 3; } [data-o="4"] { order: 4; }
+  .app-main { gap: 16px; }
 }
+@media (min-width: 1024px) { [data-tab] { display: block !important; } [data-tab="home"] { display: none !important; } }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
 /* ---------- Components ---------- */
@@ -195,3 +197,39 @@ input[type="time"].input::-webkit-calendar-picker-indicator { filter: invert(.7)
     padding-top: max(12px, env(safe-area-inset-top)) !important;
   }
 }
+/* ---------- Thu - Chi MISA style ---------- */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+.fin-type-btn {
+  display: inline-flex; align-items: center; gap: 4px; padding: 8px 10px;
+  border-radius: 12px; font-size: 13px; font-weight: 600; border: 1px solid transparent;
+  transition: all .15s; cursor: pointer;
+}
+.fin-type-btn.out { background: rgba(244,63,94,.14); border-color: rgba(244,63,94,.35); color: #fda4af; }
+.fin-type-btn.in  { background: rgba(16,185,129,.15); border-color: rgba(16,185,129,.4); color: #6ee7b7; }
+.fin-type-btn:active { transform: scale(.96); }
+
+.fin-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px;
+  border-radius: 999px; font-size: 11.5px; color: #cbd5e1;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08);
+  transition: background .15s, border-color .15s; cursor: pointer;
+}
+.fin-chip:hover { background: rgba(255,255,255,.1); }
+.fin-chip:active { transform: scale(.96); }
+
+.fin-cat-opt {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px;
+  border-radius: 10px; font-size: 11px; color: #cbd5e1; background: rgba(255,255,255,.03);
+  border: 1px solid transparent; cursor: pointer;
+}
+.fin-cat-opt.on { background: rgba(56,189,248,.16); border-color: rgba(56,189,248,.5); color: #fff; }
+
+.fin-stab { padding: 4px 10px; border-radius: 7px; color: #94a3b8; font-weight: 500; cursor: pointer; }
+.fin-stab.active { background: rgba(255,255,255,.12); color: #fff; }
+
+/* Bảng chọn hạng mục & biểu đồ cột Thu – Chi */
+#fin-cat-picker { background: rgba(17,24,39,.96); }
+.fin-cat-opt:active { transform: scale(.95); }
+#fin-chart-wrap svg text { font-family: inherit; }
