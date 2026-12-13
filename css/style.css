@@ -233,3 +233,18 @@ input[type="time"].input::-webkit-calendar-picker-indicator { filter: invert(.7)
 #fin-cat-picker { background: rgba(17,24,39,.96); }
 .fin-cat-opt:active { transform: scale(.95); }
 #fin-chart-wrap svg text { font-family: inherit; }
+
+/* ---------- iOS PWA (standalone): giữ bàn phím ảo & thao tác chạm trên ô nhập ---------- */
+input, textarea, select {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
+  pointer-events: auto !important;
+  touch-action: manipulation;
+}
+/* Cỡ chữ >= 16px: iOS không tự phóng to khi focus (zoom trong PWA có thể làm hỏng bàn phím) */
+@media (max-width: 1023.98px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), textarea { font-size: 16px !important; }
+}
+/* Lớp phủ đã đóng tuyệt đối không được che/chặn chạm lên ô nhập bên dưới */
+.modal.hidden, .modal[aria-hidden="true"], #lock-screen.hidden { display: none !important; pointer-events: none !important; }
