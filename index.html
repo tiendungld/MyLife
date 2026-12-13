@@ -27,7 +27,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="css/style.css?v=2.3.2" />
+  <link rel="stylesheet" href="css/style.css?v=2.3.4" />
   <style>
     /* Mobile: 5 tab (home | cal | money | health | more). PC (>=1024px): giữ nguyên bố cục 3 cột. */
     @media (max-width: 1023.98px) {
@@ -102,14 +102,14 @@
         </div>
       </div>
       <form id="hub-quick-form" class="flex gap-2">
-        <input id="hub-quick" class="input" placeholder="Nhập nhanh: 45k cafe · +1500k freelance · Gọi điện đặt vé" maxlength="200" autocomplete="off" />
+        <input id="hub-quick" inputmode="text" class="input" placeholder="Nhập nhanh: 45k cafe · +1500k freelance · Gọi điện đặt vé" maxlength="200" autocomplete="off" />
         <button class="btn-primary shrink-0" type="submit">Lưu</button>
       </form>
       <div class="card p-4">
         <h2 class="sec-title mb-3">✅ 	</h2>
         <ul id="hub-tasks" class="space-y-1.5"></ul>
         <form id="hub-add-form" class="mt-2 flex gap-2">
-  <input id="hub-add" class="input" placeholder="+ Thêm việc nhanh..." maxlength="200" autocomplete="off" />
+  <input id="hub-add" inputmode="text" class="input" placeholder="+ Thêm việc nhanh..." maxlength="200" autocomplete="off" />
   <button class="btn-primary shrink-0" type="submit">Thêm</button>
 </form>
       </div>
@@ -179,7 +179,7 @@
         <div id="ev-alerts-mobile" class="mb-3 space-y-2 lg:hidden"></div>
         <form id="ev-form" class="space-y-2 rounded-xl border border-white/5 bg-white/[0.02] p-3">
           <input type="hidden" id="ev-id" />
-          <input id="ev-name" class="input" placeholder="Tên sự kiện (VD: Giỗ ông nội, Sinh nhật mẹ...)" required maxlength="120" />
+          <input id="ev-name" inputmode="text" class="input" placeholder="Tên sự kiện (VD: Giỗ ông nội, Sinh nhật mẹ...)" required maxlength="120" />
           <div class="grid grid-cols-3 gap-2">
             <label class="field"><span>Ngày âm</span><select id="ev-day" class="input"></select></label>
             <label class="field"><span>Tháng âm</span><select id="ev-month" class="input"></select></label>
@@ -191,7 +191,7 @@
               </select>
             </label>
           </div>
-          <input id="ev-note" class="input" placeholder="Ghi chú (không bắt buộc)" maxlength="200" />
+          <input id="ev-note" inputmode="text" class="input" placeholder="Ghi chú (không bắt buộc)" maxlength="200" />
           <div class="flex items-center justify-between gap-2">
             <span id="ev-preview" class="text-xs text-slate-400"></span>
             <div class="flex gap-2">
@@ -231,7 +231,7 @@
               <button type="button" class="chip" data-rt-preset="gymSun">+ Gym sáng CN</button>
             </div>
             <form id="rt-form" class="space-y-2">
-              <input id="rt-title" class="input" placeholder="Tên lịch lặp (VD: Họp tuần, Học tiếng Anh)" maxlength="80" />
+              <input id="rt-title" inputmode="text" class="input" placeholder="Tên lịch lặp (VD: Họp tuần, Học tiếng Anh)" maxlength="80" />
               <div class="flex items-center gap-2">
                 <input id="rt-start" type="time" class="input !w-28" required /><span class="text-slate-500">→</span><input id="rt-end" type="time" class="input !w-28" />
               </div>
@@ -243,7 +243,7 @@
         </div>
         <div class="mb-1 text-xs font-medium text-sky-300">Việc linh hoạt</div>
         <form id="task-form" class="space-y-2">
-          <input id="task-title" class="input" placeholder="Thêm việc cần làm..." maxlength="200" autocomplete="off" />
+          <input id="task-title" inputmode="text" class="input" placeholder="Thêm việc cần làm..." maxlength="200" autocomplete="off" />
           <div class="flex gap-2">
             <input id="task-time" type="time" class="input !w-28" />
             <select id="task-prio" class="input flex-1">
@@ -264,7 +264,7 @@
           <span id="inbox-count" class="badge">0</span>
         </div>
         <form id="inbox-form" class="flex gap-2">
-          <input id="inbox-text" class="input" placeholder="Ném nhanh một ý, xử lý sau..." maxlength="300" autocomplete="off" />
+          <input id="inbox-text" inputmode="text" class="input" placeholder="Ném nhanh một ý, xử lý sau..." maxlength="300" autocomplete="off" />
           <button class="btn-primary shrink-0" type="submit">Thêm</button>
         </form>
         <ul id="inbox-list" class="mt-3 space-y-2"></ul>
@@ -281,7 +281,7 @@
             <div class="mb-1.5 text-xs text-slate-400">Tâm trạng hôm nay</div>
             <div id="mood-row" class="flex justify-between gap-1"></div>
           </div>
-          <textarea id="journal-text" rows="8" class="input resize-y leading-relaxed" placeholder="Hôm nay của bạn thế nào? Viết vài dòng... Gắn #tag để tìm lại sau."></textarea>
+          <textarea id="journal-text" inputmode="text" rows="8" class="input resize-y leading-relaxed" placeholder="Hôm nay của bạn thế nào? Viết vài dòng... Gắn #tag để tìm lại sau."></textarea>
           <div id="journal-memory" class="mt-3"></div>
           <div class="mt-3 space-y-2">
             <input id="journal-search" type="search" class="input" placeholder="🔍 Tìm nhật ký & ghi chú (hoặc bấm một #tag)..." autocomplete="off" />
@@ -296,7 +296,7 @@
             <span id="note-count" class="badge">0</span>
           </div>
           <form id="note-form" class="flex gap-2">
-            <input id="note-text" class="input" placeholder="Ghi nhanh một ý..." maxlength="500" autocomplete="off" />
+            <input id="note-text" inputmode="text" class="input" placeholder="Ghi nhanh một ý..." maxlength="500" autocomplete="off" />
             <button class="btn-primary shrink-0" type="submit">Lưu</button>
           </form>
           <ul id="note-list" class="mt-3 space-y-2"></ul>
@@ -358,7 +358,7 @@
               <span class="fin-type-icon">⊟</span>
               <span id="fin-type-lbl">Chi</span>
             </button>
-            <input id="fin-quick" class="input !py-2" placeholder="45k cafe · 40k cơm trưa..." maxlength="120" autocomplete="off" />
+            <input id="fin-quick" inputmode="text" class="input !py-2" placeholder="45k cafe · 40k cơm trưa..." maxlength="120" autocomplete="off" />
             <button class="btn-primary shrink-0 !px-3.5 !py-2" type="submit">Ghi</button>
           </form>
 
@@ -445,7 +445,7 @@
             <div class="mt-3 text-xs text-slate-400">Hóa đơn cố định / trả góp hàng tháng</div>
             <ul id="bill-list" class="mt-1 space-y-1"></ul>
             <form id="bill-form" class="mt-2 flex gap-2">
-              <input id="bill-name" class="input" placeholder="Tiền nhà, trả góp xe..." maxlength="60" />
+              <input id="bill-name" inputmode="text" class="input" placeholder="Tiền nhà, trả góp xe..." maxlength="60" />
               <input id="bill-amount" class="input !w-24" inputmode="decimal" placeholder="3tr" />
               <button class="btn-primary shrink-0" type="submit">+</button>
             </form>
@@ -476,7 +476,7 @@
           <div class="mb-2 text-sm font-medium text-slate-200">🍚 Combo bữa ăn đã ăn</div>
           <div id="cb-list" class="space-y-1.5"></div>
           <form id="cb-form" class="mt-2 flex gap-2">
-            <input id="cb-name" class="input" placeholder="Thêm combo (VD: Bún chả)" maxlength="60" />
+            <input id="cb-name" inputmode="text" class="input" placeholder="Thêm combo (VD: Bún chả)" maxlength="60" />
             <input id="cb-kcal" class="input !w-20" inputmode="numeric" placeholder="kcal" />
             <button class="btn-primary shrink-0" type="submit">+</button>
           </form>
@@ -538,7 +538,7 @@
         <button class="q-type" data-qtype="event">Sự kiện</button>
       </div>
       <form id="quick-form" class="space-y-2">
-        <input id="quick-text" class="input" placeholder="Nội dung..." maxlength="200" autocomplete="off" required />
+        <input id="quick-text" inputmode="text" class="input" placeholder="Nội dung..." maxlength="200" autocomplete="off" required />
         <div id="quick-task-extra" class="flex gap-2">
           <input id="quick-time" type="time" class="input !w-28" />
           <select id="quick-prio" class="input flex-1">
@@ -661,8 +661,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
   <!-- Thứ tự cố định, KHÔNG dùng async/defer: lunar.js -> db.js -> app.js -->
-  <script src="js/lunar.js?v=2.3.2"></script>
-  <script src="js/db.js?v=2.3.2"></script>
-  <script src="js/app.js?v=2.3.2"></script>
+  <script src="js/lunar.js?v=2.3.4"></script>
+  <script src="js/db.js?v=2.3.4"></script>
+  <script src="js/app.js?v=2.3.4"></script>
 </body>
 </html>
