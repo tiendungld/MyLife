@@ -27,7 +27,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="css/style.css?v=2.3.6" />
+  <link rel="stylesheet" href="css/style.css?v=2.3.7" />
   <style>
     /* Mobile: 5 tab (home | cal | money | health | more). PC (>=1024px): giữ nguyên bố cục 3 cột. */
     @media (max-width: 1023.98px) {
@@ -455,40 +455,69 @@
         </section>
       </div>
 
-      <section data-tab="health" class="card p-4">
-        <div class="mb-1 flex items-center justify-between gap-2">
-          <h2 class="sec-title">❤️ Sức khỏe</h2>
-          <button id="h-import" class="chip" title="Nhập file .json / .csv xuất từ Apple Health">⬆️ Import Apple Health</button>
+      <div data-tab="health" class="space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="sec-title !text-xl">❤️ Sức khỏe</h2>
+          <button id="h-import" class="btn-primary !px-3 !py-2 !text-xs" title="Nhập file .json / .csv xuất từ Apple Health">⬆️ Import Apple Health</button>
           <input id="file-health" type="file" accept=".json,.csv,application/json,text/csv" class="hidden" />
         </div>
-        <p id="h-date" class="mb-3 text-xs text-slate-400">—</p>
-        <div class="grid grid-cols-3 gap-2">
-          <label class="field"><span>Bước chân</span><input id="h-steps" class="input" inputmode="numeric" placeholder="0" /></label>
-          <label class="field"><span>Calo vận động</span><input id="h-kout" class="input" inputmode="numeric" placeholder="kcal" /></label>
-          <label class="field"><span>Giấc ngủ (giờ)</span><input id="h-sleep" class="input" inputmode="decimal" placeholder="7.5" /></label>
-          <label class="field"><span>Buổi tập</span><input id="h-work" class="input" inputmode="numeric" placeholder="0" /></label>
-          <label class="field col-span-2"><span>Cân nặng (kg)</span><input id="h-weight" class="input" inputmode="decimal" placeholder="65.0" /></label>
+        <p id="h-date" class="-mt-2 text-xs text-slate-400">—</p>
+        <div class="grid grid-cols-3 gap-3">
+          <label class="h-tile"><span>Bước chân</span><input id="h-steps" class="h-big" inputmode="numeric" placeholder="0" /></label>
+          <label class="h-tile"><span>Calo vận động</span><input id="h-kout" class="h-big" inputmode="numeric" placeholder="0 kcal" /></label>
+          <label class="h-tile"><span>Giấc ngủ (giờ)</span><input id="h-sleep" class="h-big" inputmode="decimal" placeholder="7.5" /></label>
+          <label class="h-tile"><span>Buổi tập</span><input id="h-work" class="h-big" inputmode="numeric" placeholder="0" /></label>
+          <label class="h-tile"><span>Cân nặng (kg)</span><input id="h-weight" class="h-big" inputmode="decimal" placeholder="65.0" /></label>
         </div>
-        <div class="mt-3">
-          <div id="h-week" class="flex gap-1.5"></div>
-          <div id="h-avg" class="mt-1 text-[11px] text-slate-500"></div>
+        <div class="h-card">
+          <div id="h-week" class="flex gap-2"></div>
+          <div id="h-avg" class="mt-2 text-[11px] text-slate-500"></div>
         </div>
 
-        <div class="mt-4 border-t border-white/5 pt-3">
-          <div class="mb-2 text-sm font-medium text-slate-200">🍚 Combo bữa ăn đã ăn</div>
-          <div id="cb-list" class="space-y-1.5"></div>
+        <h3 class="h-title">🎯 Cân bằng Calo hôm nay</h3>
+        <div id="h-balance" class="h-card"></div>
+
+        <h3 class="h-title">⚙️ Hồ sơ &amp; Tính Calo nền tự động</h3>
+        <div class="h-card space-y-3">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div class="h-seg shrink-0"><button type="button" data-sex="m">Nam</button><button type="button" data-sex="f">Nữ</button></div>
+            <label class="flex items-center gap-1.5 text-sm text-slate-400">Tuổi: <input id="h-age" class="input h-prof !w-[4.5rem] !py-1.5" inputmode="numeric" placeholder="—" /></label>
+            <label class="flex items-center gap-1.5 text-sm text-slate-400">Cao (cm): <input id="h-height" class="input h-prof !w-[5rem] !py-1.5" inputmode="numeric" placeholder="—" /></label>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <select id="h-activity" class="input !py-2 text-sm" aria-label="Mức vận động">
+              <option value="1.2">Ít vận động ×1.2</option><option value="1.375">Tập nhẹ 1–3b ×1.375</option>
+              <option value="1.55">Tập vừa 3–5b ×1.55</option><option value="1.725">Tập nặng 6–7b ×1.725</option>
+            </select>
+            <select id="h-goal" class="input !py-2 text-sm" aria-label="Mục tiêu">
+              <option value="-450">Giảm mỡ −450 kcal</option><option value="0">Giữ cân 0</option><option value="300">Tăng cơ +300 kcal</option>
+            </select>
+          </div>
+          <label class="flex items-center gap-2 text-sm text-slate-400">Calo nền / ngày (tự tính): <input id="h-bmr" class="input !w-24 !py-1.5" inputmode="numeric" placeholder="1600" /> <span>kcal</span></label>
+          <div id="h-bmr-note" class="text-[11px] text-slate-500"></div>
+        </div>
+
+        <h3 class="h-title">🏋️ Buổi tập / Vận động nhanh</h3>
+        <div class="h-card">
+          <div id="wk-list" class="space-y-0.5"></div>
+          <form id="wk-form" class="mt-2 flex gap-2">
+            <input id="wk-name" inputmode="text" class="input" placeholder="Thêm buổi tập (VD: Ngực + Tay sau)" maxlength="60" />
+            <input id="wk-kcal" class="input !w-20" inputmode="numeric" placeholder="kcal" />
+            <button class="btn-primary shrink-0" type="submit">+</button>
+          </form>
+        </div>
+
+        <h3 class="h-title">🍚 Combo bữa ăn đã ăn</h3>
+        <div class="h-card">
+          <div id="cb-list" class="space-y-0.5"></div>
           <form id="cb-form" class="mt-2 flex gap-2">
             <input id="cb-name" inputmode="text" class="input" placeholder="Thêm combo (VD: Bún chả)" maxlength="60" />
             <input id="cb-kcal" class="input !w-20" inputmode="numeric" placeholder="kcal" />
             <button class="btn-primary shrink-0" type="submit">+</button>
           </form>
-          <div class="mt-3 grid grid-cols-2 gap-2">
-            <label class="field"><span>Ăn thêm (kcal)</span><input id="h-kextra" class="input" inputmode="numeric" placeholder="0" /></label>
-            <label class="field"><span>Calo nền / ngày</span><input id="h-bmr" class="input" inputmode="numeric" placeholder="1600" /></label>
-          </div>
-          <div id="h-balance" class="mt-3 rounded-xl bg-white/[0.03] p-3"></div>
+          <label class="mt-3 flex items-center gap-2 text-sm text-slate-400">Ăn thêm (kcal): <input id="h-kextra" class="input !w-24 !py-1.5" inputmode="numeric" placeholder="0" /></label>
         </div>
-      </section>
+      </div>
     </div>
   </main>
 
@@ -663,8 +692,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
   <!-- Thứ tự cố định, KHÔNG dùng async/defer: lunar.js -> db.js -> app.js -->
-  <script src="js/lunar.js?v=2.3.6"></script>
-  <script src="js/db.js?v=2.3.6"></script>
-  <script src="js/app.js?v=2.3.6"></script>
+  <script src="js/lunar.js?v=2.3.7"></script>
+  <script src="js/db.js?v=2.3.7"></script>
+  <script src="js/app.js?v=2.3.7"></script>
 </body>
 </html>
