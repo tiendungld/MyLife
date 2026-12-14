@@ -98,8 +98,13 @@ function appMyLifeMain() {
     const DK = /^\d{4}-\d{2}-\d{2}$/;
     st.inbox = arr(raw.inbox).filter((i) => typeof i.text === 'string');
     st.routines = arr(raw.routines)
-      .map((r) => ({ ...r, days: (Array.isArray(r.days) ? r.days : []).map(Number).filter((d) => d >= 0 && d <= 6), end: r.end || '' }))
-      .filter((r) => r.title && /^\d{2}:\d{2}$/.test(r.time || '') && r.days.length);
+      .map((r) => ({
+        ...r, days: (Array.isArray(r.days) ? r.days : []).map(Number).filter((d) => d >= 0 && d <= 6), end: r.end || '',
+        time: /^\d{2}:\d{2}$/.test(r.time || '') ? r.time : '',
+        dom: +r.dom >= 1 && +r.dom <= 31 ? Math.round(+r.dom) : 0, // >0: lặp hằng tháng (Dương lịch) vào ngày này
+        prio: [1, 2, 3].includes(+r.prio) ? +r.prio : 2, note: String(r.note || ''),
+      }))
+      .filter((r) => r.title && (r.dom > 0 || (r.time && r.days.length)));
     if (raw.routineDone && typeof raw.routineDone === 'object') {
       for (const [k, v] of Object.entries(raw.routineDone)) if (DK.test(k) && Array.isArray(v) && v.length) st.routineDone[k] = v.map(String);
     }
@@ -199,10 +204,12 @@ function appMyLifeMain() {
       taskMap.set(t.date, m);
     }
 
+    const monthly = S.routines.filter((r) => r.dom);
     let html = '';
     for (let n = 0; n < weeks * 7; n++) {
       const jd = start + n;
       const [d, m] = L.jdToDate(jd);
+      const mr = monthly.filter((r) => domMatch(r, jd));
       const l = L.lunarOfJd(jd);
       const wd = L.weekday(jd);
       const hol = L.holidays(jd);
@@ -220,8 +227,9 @@ function appMyLifeMain() {
       const lunarLbl = l.day === 1 || n === 0 ? `${l.day}/${l.month}${l.leap ? 'N' : ''}` : l.day;
       let dots = '';
       if (evs.length) dots += '<i class="bg-pink-400"></i>';
+      if (mr.length) dots += '<i class="bg-violet-400"></i>';
       if (tk) dots += `<i class="${tk.undone ? 'bg-sky-400' : 'bg-emerald-400'}"></i>`;
-      const title = [fmt(jd), `Âm lịch: ${lunarText(l)}`, ...hol.map((h) => h.name), ...evs.map((e) => e.name)].join('\n');
+      const title = [fmt(jd), `Âm lịch: ${lunarText(l)}`, ...hol.map((h) => h.name), ...evs.map((e) => e.name), ...mr.map((r) => '📅 ' + r.title)].join('\n');
       html += `<button class="${cls.join(' ')}" data-jd="${jd}" title="${esc(title)}">
         ${hol.length ? '<span class="hd"></span>' : ''}
         <span class="s">${d}</span><span class="l">${lunarLbl}</span>
@@ -492,33 +500,51 @@ function appMyLifeMain() {
   };
   const CHECK_SVG = '<svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="#fff" stroke-width="3.5"><path d="M5 12l5 5 9-10"/></svg>';
   let rtDays = new Set([1, 2, 3, 4, 5]);
-  const routinesOn = (jd) => { const wd = L.weekday(jd); return S.routines.filter((r) => r.days.includes(wd)).sort((a, b) => a.time.localeCompare(b.time)); };
+  // Lặp hằng tháng: ngày thiếu (VD 31 vào tháng 30 ngày, 29/30/31 vào tháng 2) hiện vào ngày cuối tháng
+  const domMatch = (r, jd) => { const [d, m, y] = L.jdToDate(jd); return d === Math.min(r.dom, new Date(y, m, 0).getDate()); };
+  const routinesOn = (jd) => {
+    const wd = L.weekday(jd);
+    return S.routines.filter((r) => (r.dom ? domMatch(r, jd) : r.days.includes(wd))).sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+  };
   const clashOf = (t) => (t.time ? routinesOn(selJd).find((r) => r.end && t.time >= r.time && t.time < r.end) : null);
-  const rtRange = (r) => r.time + (r.end ? '–' + r.end : '');
+  const rtRange = (r) => (r.time ? r.time + (r.end ? '–' + r.end : '') : 'Cả ngày');
+  const PRIO_COL = { 3: '#f43f5e', 2: '#f59e0b', 1: '#10b981' };
+  let rtMode = 'week'; // 'week' = theo thứ trong tuần, 'month' = hằng tháng (Dương lịch)
 
   function renderRoutines() {
     const done = S.routineDone[keyOf(selJd)] || [];
     const list = routinesOn(selJd);
     $('#routine-list').innerHTML = list.length ? list.map((r) => `
-      <li class="item ${done.includes(r.id) ? 'opacity-60' : ''}" style="border-left:3px solid #a78bfa">
+      <li class="item ${done.includes(r.id) ? 'opacity-60' : ''}" style="border-left:3px solid ${r.dom ? PRIO_COL[r.prio] || '#a78bfa' : '#a78bfa'}">
         <button class="check ${done.includes(r.id) ? 'on' : ''}" data-rt-toggle="${r.id}" aria-label="Đã làm">${done.includes(r.id) ? CHECK_SVG : ''}</button>
         <div class="min-w-0 flex-1">
           <div class="break-words text-sm ${done.includes(r.id) ? 'done-text' : 'text-slate-100'}">${esc(r.title)}</div>
-          <div class="mt-0.5 text-[11px] text-violet-300/80">🔁 ${rtRange(r)}${streakBadge(r)}</div>
+          <div class="mt-0.5 text-[11px] text-violet-300/80">${r.dom ? '📅 Hằng tháng · ' : '🔁 '}${rtRange(r)}${streakBadge(r)}</div>
+          ${r.note ? `<div class="mt-0.5 whitespace-pre-wrap break-words text-xs text-slate-400">${esc(r.note)}</div>` : ''}
         </div>
-      </li>`).join('') : '<li class="py-2 text-center text-xs text-slate-500">Không có lịch cố định cho thứ này.</li>';
+      </li>`).join('') : '<li class="py-2 text-center text-xs text-slate-500">Không có lịch cố định cho ngày này.</li>';
     $('#rt-list').innerHTML = S.routines.length ? S.routines.map((r) => `
       <li class="flex items-center gap-2 text-xs text-slate-300">
-        <span class="min-w-0 flex-1 truncate">${esc(r.title)} · ${rtRange(r)} · ${WD_ORDER.filter((d) => r.days.includes(d)).map((d) => WD_LABEL[d]).join(' ')}</span>
+        <span class="min-w-0 flex-1 truncate">${esc(r.title)} · ${r.dom ? `📅 ngày ${r.dom} hằng tháng${r.time ? ' · ' + r.time : ''}` : `${rtRange(r)} · ${WD_ORDER.filter((d) => r.days.includes(d)).map((d) => WD_LABEL[d]).join(' ')}`}</span>
         <button class="icon-btn !h-7 !w-7" data-rt-del="${r.id}" title="Xóa lịch lặp">🗑️</button>
       </li>`).join('') : '<li class="text-xs text-slate-500">Chưa có lịch lặp nào — chọn mẫu nhanh ở trên.</li>';
     $('#rt-days').innerHTML = WD_ORDER.map((d) => `<button type="button" class="dchip ${rtDays.has(d) ? 'on' : ''}" data-wd="${d}">${WD_LABEL[d]}</button>`).join('');
     renderHub();
   }
 
+  function setRtMode(mode) {
+    rtMode = mode;
+    $$('[data-rt-mode]').forEach((b) => b.classList.toggle('on', b.dataset.rtMode === mode));
+    const mo = mode === 'month';
+    $('#rt-week-fields').classList.toggle('hidden', mo); $('#rt-month-fields').classList.toggle('hidden', !mo);
+    $('#rt-end').classList.toggle('hidden', mo); $('#rt-arrow').classList.toggle('hidden', mo);
+    $('#rt-time-lbl').textContent = mo ? 'Giờ (tùy chọn):' : 'Giờ:';
+    $('#rt-presets').classList.toggle('hidden', mo);
+  }
+
   function addRoutine(r) {
-    if (!r.title || !r.time || !r.days.length) { toast('❌ Cần tên, giờ bắt đầu và ít nhất 1 thứ'); return false; }
-    S.routines.push({ id: uid(), createdAt: Date.now(), updatedAt: Date.now(), ...r, days: [...r.days] });
+    if (!r.title || (!r.dom && (!r.time || !r.days.length))) { toast(r.dom ? '❌ Cần nhập tên việc' : '❌ Cần tên, giờ bắt đầu và ít nhất 1 thứ'); return false; }
+    S.routines.push({ id: uid(), createdAt: Date.now(), updatedAt: Date.now(), time: '', end: '', dom: 0, prio: 2, note: '', ...r, days: [...r.days] });
     save(); renderTasks();
     return true;
   }
@@ -978,12 +1004,17 @@ function appMyLifeMain() {
   /* ================= Gắn sự kiện cho các khối mới ================= */
   function bindExtra() {
     // Lịch cố định
+    $('#rt-dom').innerHTML = Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}">Ngày ${i + 1}</option>`).join('');
+    $('#rt-dom').value = String(new Date().getDate());
+    setRtMode('week');
     $('#rt-toggle').onclick = () => $('#rt-panel').classList.toggle('hidden');
     $('#rt-days').onclick = (e) => {
       const b = e.target.closest('[data-wd]'); if (!b) return;
       const d = +b.dataset.wd; rtDays.has(d) ? rtDays.delete(d) : rtDays.add(d); renderRoutines();
     };
     $('#rt-panel').onclick = (e) => {
+      const md = e.target.closest('[data-rt-mode]');
+      if (md) { setRtMode(md.dataset.rtMode); return; }
       const p = e.target.closest('[data-rt-preset]'), del = e.target.closest('[data-rt-del]');
       if (p) {
         const P = PRESETS[p.dataset.rtPreset];
@@ -992,8 +1023,13 @@ function appMyLifeMain() {
     };
     $('#rt-form').onsubmit = (e) => {
       e.preventDefault();
-      if (addRoutine({ title: $('#rt-title').value.trim(), time: $('#rt-start').value, end: $('#rt-end').value, days: Array.from(rtDays) })) {
-        $('#rt-title').value = ''; toast('✅ Đã thêm lịch lặp');
+      const base = { title: $('#rt-title').value.trim(), time: $('#rt-start').value };
+      const item = rtMode === 'month'
+        ? { ...base, end: '', days: [], dom: +$('#rt-dom').value, prio: +$('#rt-prio').value, note: $('#rt-note').value.trim() }
+        : { ...base, end: $('#rt-end').value, days: Array.from(rtDays) };
+      if (addRoutine(item)) {
+        $('#rt-title').value = ''; $('#rt-note').value = '';
+        toast(rtMode === 'month' ? `✅ Đã thêm lịch lặp ngày ${item.dom} hằng tháng` : '✅ Đã thêm lịch lặp');
       }
     };
     $('#routine-list').onclick = (e) => {
@@ -1237,7 +1273,7 @@ function appMyLifeMain() {
     }
 
     const rows = [
-      ...rts.map((r) => ({ kind: 'rt', id: r.id, title: r.title, done: done.includes(r.id), sub: `🔁 ${rtRange(r)}${streakBadge(r)}` })),
+      ...rts.map((r) => ({ kind: 'rt', id: r.id, title: r.title, done: done.includes(r.id), sub: `${r.dom ? '📅' : '🔁'} ${rtRange(r)}${streakBadge(r)}` })),
       ...tasks.map((t) => ({ kind: 'tk', id: t.id, title: t.title, done: t.done, sub: t.time ? `🕒 ${t.time}` : '' })),
     ];
     $('#hub-tasks').innerHTML = rows.length ? rows.slice(0, 6).map((x) => `
