@@ -244,7 +244,7 @@ input, textarea, select {
 }
 /* Cỡ chữ >= 16px: iOS không tự phóng to khi focus (zoom trong PWA có thể làm hỏng bàn phím) */
 @media (max-width: 1023.98px) {
-  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), textarea { font-size: 16px !important; }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not(.h-big), textarea { font-size: 16px !important; }
 }
 /* Lớp phủ đã đóng tuyệt đối không được che/chặn chạm lên ô nhập bên dưới */
 .modal.hidden, .modal[aria-hidden="true"], #lock-screen.hidden { display: none !important; pointer-events: none !important; }
@@ -274,3 +274,18 @@ input, textarea, select {
 /* Ngày đang xem: viền sáng (nếu không phải hôm nay thì thêm nền sáng nhẹ) */
 .fp-day.sel { border-color: #e2e8f0; }
 .fp-day.sel:not(.today) { background: rgba(255,255,255,.12); color: #fff; font-weight: 600; }
+
+/* ---------- Tab Sức khỏe ---------- */
+.h-title { font-size: 16px; font-weight: 600; color: #fff; margin: 6px 2px 0; }
+.h-card { border: 1px solid rgba(255,255,255,.08); border-radius: 16px; background: rgba(255,255,255,.02); padding: 14px; }
+.h-tile { display: block; min-width: 0; border: 1px solid rgba(255,255,255,.1); border-radius: 14px; padding: 10px 12px; background: rgba(255,255,255,.02); }
+.h-tile > span { display: block; font-size: 12px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-tile input.h-big { display: block; width: 100%; background: transparent; border: 0; box-shadow: none; outline: none; padding: 0; margin-top: 2px; font-size: 20px !important; font-weight: 700; color: #fff; }
+.h-tile input.h-big::placeholder { color: #475569; }
+.h-seg { display: inline-flex; border-radius: 10px; background: rgba(255,255,255,.07); padding: 3px; }
+.h-seg button { padding: 6px 20px; border-radius: 8px; font-size: 13px; font-weight: 500; color: #94a3b8; }
+.h-seg button.on { background: #2dd4a0; color: #04201a; font-weight: 700; }
+.h-row { display: flex; align-items: center; gap: 12px; padding: 8px 2px; font-size: 14.5px; color: #e2e8f0; cursor: pointer; }
+.h-check { -webkit-appearance: none; appearance: none; flex: none; width: 20px; height: 20px; border-radius: 6px; border: 2px solid #475569; background: transparent center / 14px no-repeat; }
+.h-check:checked { background-color: #10b981; border-color: #10b981; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E"); }
+.h-x { flex: none; width: 24px; height: 24px; color: #fb7185; font-size: 15px; line-height: 1; }
