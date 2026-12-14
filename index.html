@@ -27,7 +27,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="css/style.css?v=2.3.4" />
+  <link rel="stylesheet" href="css/style.css?v=2.3.5" />
   <style>
     /* Mobile: 5 tab (home | cal | money | health | more). PC (>=1024px): giữ nguyên bố cục 3 cột. */
     @media (max-width: 1023.98px) {
@@ -398,33 +398,35 @@
 
         <!-- THẺ 2: THỐNG KÊ THU – CHI (KIỂU MISA) -->
         <section class="card p-4">
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <h2 class="sec-title">📊 Thống kê Thu – Chi</h2>
-            <div class="flex rounded-lg bg-white/5 p-0.5 text-[11px]">
-              <button type="button" class="fin-stab active" data-fstab="daily">Theo Ngày</button>
-              <button type="button" class="fin-stab" data-fstab="cat">Hạng mục</button>
+          <div class="fin-head mb-2 flex flex-nowrap items-center justify-between gap-2">
+            <h2 class="sec-title whitespace-nowrap">📊 Thống kê Thu – Chi</h2>
+            <div class="flex shrink-0 whitespace-nowrap rounded-lg bg-white/5 p-0.5 text-[11px]">
+              <button type="button" class="fin-stab active whitespace-nowrap" data-fstab="daily">Theo Ngày</button>
+              <button type="button" class="fin-stab whitespace-nowrap" data-fstab="cat">Hạng mục</button>
             </div>
           </div>
           <div class="relative mb-3 flex items-center justify-center text-xs text-slate-400">
             <button type="button" id="fin-m-prev" class="icon-btn !h-7 !w-7" title="Tháng trước">◀</button>
-            <span id="fin-stat-month" class="mx-1 min-w-[6.5rem] text-center text-sm font-medium text-slate-200">Tháng —</span>
+            <button type="button" id="fin-stat-month" class="mx-1 min-w-[6.5rem] cursor-pointer rounded-lg px-2 py-1 text-center text-sm font-medium text-slate-200 hover:bg-white/5" aria-haspopup="true" aria-expanded="false" title="Chọn ngày nhanh">Tháng —</button>
             <button type="button" id="fin-m-next" class="icon-btn !h-7 !w-7" title="Tháng sau">▶</button>
             <span id="fin-stat-count" class="absolute right-0 text-[11px] text-slate-500">0 khoản</span>
+            <!-- Bảng chọn ngày nhanh (popover) -->
+            <div id="fin-datepick" class="absolute left-1/2 top-full z-40 mt-1 hidden w-[17.5rem] max-w-[92vw] -translate-x-1/2 rounded-2xl border border-white/10 bg-[#111827] p-3 text-slate-200 shadow-2xl"></div>
           </div>
 
           <!-- 3 ô tổng kết tháng -->
           <div class="grid grid-cols-3 gap-2">
-            <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-2.5">
+            <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-2 sm:p-2.5">
               <div class="text-[11px] text-emerald-200/80">Tổng thu</div>
-              <div id="fin-m-in" class="mt-0.5 truncate text-sm font-bold text-emerald-400">+0đ</div>
+              <div id="fin-m-in" class="mt-0.5 fin-total text-emerald-400">+0đ</div>
             </div>
-            <div class="rounded-xl border border-rose-500/20 bg-rose-500/10 p-2.5">
+            <div class="rounded-xl border border-rose-500/20 bg-rose-500/10 p-2 sm:p-2.5">
               <div class="text-[11px] text-rose-200/80">Tổng chi</div>
-              <div id="fin-m-out" class="mt-0.5 truncate text-sm font-bold text-rose-400">-0đ</div>
+              <div id="fin-m-out" class="mt-0.5 fin-total text-rose-400">-0đ</div>
             </div>
-            <div class="rounded-xl border border-white/10 bg-white/[0.04] p-2.5">
+            <div class="rounded-xl border border-white/10 bg-white/[0.04] p-2 sm:p-2.5">
               <div class="text-[11px] text-slate-400">Còn dư</div>
-              <div id="fin-m-net" class="mt-0.5 truncate text-sm font-bold text-white">0đ</div>
+              <div id="fin-m-net" class="mt-0.5 fin-total text-white">0đ</div>
             </div>
           </div>
 
@@ -661,8 +663,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
   <!-- Thứ tự cố định, KHÔNG dùng async/defer: lunar.js -> db.js -> app.js -->
-  <script src="js/lunar.js?v=2.3.4"></script>
-  <script src="js/db.js?v=2.3.4"></script>
-  <script src="js/app.js?v=2.3.4"></script>
+  <script src="js/lunar.js?v=2.3.5"></script>
+  <script src="js/db.js?v=2.3.5"></script>
+  <script src="js/app.js?v=2.3.5"></script>
 </body>
 </html>
