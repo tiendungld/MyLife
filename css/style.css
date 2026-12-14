@@ -248,3 +248,29 @@ input, textarea, select {
 }
 /* Lớp phủ đã đóng tuyệt đối không được che/chặn chạm lên ô nhập bên dưới */
 .modal.hidden, .modal[aria-hidden="true"], #lock-screen.hidden { display: none !important; pointer-events: none !important; }
+
+/* ---------- Thống kê Thu – Chi: gọn trên điện thoại + bảng chọn ngày ---------- */
+.fin-stab { white-space: nowrap; }
+.fin-total { font-size: clamp(10px, 3.2vw, 14px); font-weight: 700; white-space: nowrap; overflow: hidden; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+@media (min-width: 640px) { .fin-total { font-size: 14px; } }
+@media (max-width: 380px) {
+  .fin-head .sec-title { font-size: 13.5px; }
+  .fin-stab { padding: 4px 7px; }
+}
+#fin-stat-month::after { content: " ▾"; font-size: 10px; color: #64748b; }
+#fin-stat-month[aria-expanded="true"]::after { content: " ▴"; }
+/* Ô ngày trong bảng chọn nhanh: ô vuông bo 8px; số ngày + hàng chấm Thu/Chi nằm cùng luồng (không dùng absolute) */
+.fp-day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 38px; border-radius: 8px; font-size: 13px; line-height: 1; color: #e2e8f0; border: 1.5px solid transparent; background: transparent; }
+.fp-day:hover { background: rgba(255,255,255,.07); }
+.fp-day .fp-num { display: block; line-height: 1; }
+.fin-dots { display: flex; align-items: center; justify-content: center; gap: 3px; height: 4px; }
+.fin-dot { display: block; flex: none; width: 4px; height: 4px; border-radius: 50%; }
+.fin-dot.in { background: #34d399; }
+.fin-dot.out { background: #fb7185; }
+/* Hôm nay: ô tô màu cố định */
+.fp-day.today { background: #0d9488; color: #fff; font-weight: 700; }
+.fp-day.today:hover { background: #0f766e; }
+.fp-day.today .fin-dot { box-shadow: 0 0 0 1px #fff; }
+/* Ngày đang xem: viền sáng (nếu không phải hôm nay thì thêm nền sáng nhẹ) */
+.fp-day.sel { border-color: #e2e8f0; }
+.fp-day.sel:not(.today) { background: rgba(255,255,255,.12); color: #fff; font-weight: 600; }
