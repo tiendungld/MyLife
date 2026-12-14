@@ -27,7 +27,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="css/style.css?v=2.3.7" />
+  <link rel="stylesheet" href="css/style.css?v=2.3.8" />
   <style>
     /* Mobile: 5 tab (home | cal | money | health | more). PC (>=1024px): giữ nguyên bố cục 3 cột. */
     @media (max-width: 1023.98px) {
@@ -225,7 +225,11 @@
           </div>
           <ul id="routine-list" class="space-y-1.5"></ul>
           <div id="rt-panel" class="mt-2 hidden space-y-2 rounded-xl border border-white/5 bg-white/[0.02] p-3">
-            <div class="flex flex-wrap gap-1.5">
+            <div class="h-seg flex w-full">
+              <button type="button" class="flex-1 !px-2" data-rt-mode="week">Theo thứ trong tuần</button>
+              <button type="button" class="flex-1 !px-2" data-rt-mode="month">Hằng tháng (Dương lịch)</button>
+            </div>
+            <div id="rt-presets" class="flex flex-wrap gap-1.5">
               <button type="button" class="chip" data-rt-preset="office">+ Giờ hành chính T2–T6</button>
               <button type="button" class="chip" data-rt-preset="gymPm">+ Gym tối T2-4-6</button>
               <button type="button" class="chip" data-rt-preset="gymSun">+ Gym sáng CN</button>
@@ -233,9 +237,19 @@
             <form id="rt-form" class="space-y-2">
               <input id="rt-title" inputmode="text" class="input" placeholder="Tên lịch lặp (VD: Họp tuần, Học tiếng Anh)" maxlength="80" />
               <div class="flex items-center gap-2">
-                <input id="rt-start" type="time" class="input !w-28" required /><span class="text-slate-500">→</span><input id="rt-end" type="time" class="input !w-28" />
+                <span id="rt-time-lbl" class="text-xs text-slate-400">Giờ:</span>
+                <input id="rt-start" type="time" class="input !w-28" /><span id="rt-arrow" class="text-slate-500">→</span><input id="rt-end" type="time" class="input !w-28" />
               </div>
-              <div id="rt-days" class="flex flex-wrap gap-1"></div>
+              <div id="rt-week-fields"><div id="rt-days" class="flex flex-wrap gap-1"></div></div>
+              <div id="rt-month-fields" class="hidden space-y-2">
+                <div class="grid grid-cols-2 gap-2">
+                  <label class="field"><span>Ngày trong tháng</span><select id="rt-dom" class="input"></select></label>
+                  <label class="field"><span>Mức ưu tiên</span>
+                    <select id="rt-prio" class="input"><option value="3">Cao</option><option value="2" selected>Vừa</option><option value="1">Thấp</option></select></label>
+                </div>
+                <input id="rt-note" inputmode="text" class="input" placeholder="Ghi chú chi tiết (tùy chọn)" maxlength="200" />
+                <p class="text-[11px] leading-snug text-slate-500">Tháng không đủ ngày (VD chọn 31 nhưng tháng chỉ có 28–30 ngày) sẽ hiện vào ngày cuối tháng. Mỗi ngày tích hoàn thành riêng.</p>
+              </div>
               <button class="btn-primary w-full" type="submit">Thêm lịch lặp</button>
             </form>
             <ul id="rt-list" class="space-y-1"></ul>
@@ -500,7 +514,7 @@
         <h3 class="h-title">🏋️ Buổi tập / Vận động nhanh</h3>
         <div class="h-card">
           <div id="wk-list" class="space-y-0.5"></div>
-          <form id="wk-form" class="mt-2 flex gap-2">
+          <form id="wk-form" class="h-add-form mt-2 flex gap-2">
             <input id="wk-name" inputmode="text" class="input" placeholder="Thêm buổi tập (VD: Ngực + Tay sau)" maxlength="60" />
             <input id="wk-kcal" class="input !w-20" inputmode="numeric" placeholder="kcal" />
             <button class="btn-primary shrink-0" type="submit">+</button>
@@ -510,7 +524,7 @@
         <h3 class="h-title">🍚 Combo bữa ăn đã ăn</h3>
         <div class="h-card">
           <div id="cb-list" class="space-y-0.5"></div>
-          <form id="cb-form" class="mt-2 flex gap-2">
+          <form id="cb-form" class="h-add-form mt-2 flex gap-2">
             <input id="cb-name" inputmode="text" class="input" placeholder="Thêm combo (VD: Bún chả)" maxlength="60" />
             <input id="cb-kcal" class="input !w-20" inputmode="numeric" placeholder="kcal" />
             <button class="btn-primary shrink-0" type="submit">+</button>
@@ -692,8 +706,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
   <!-- Thứ tự cố định, KHÔNG dùng async/defer: lunar.js -> db.js -> app.js -->
-  <script src="js/lunar.js?v=2.3.7"></script>
-  <script src="js/db.js?v=2.3.7"></script>
-  <script src="js/app.js?v=2.3.7"></script>
+  <script src="js/lunar.js?v=2.3.8"></script>
+  <script src="js/db.js?v=2.3.8"></script>
+  <script src="js/app.js?v=2.3.8"></script>
 </body>
 </html>
