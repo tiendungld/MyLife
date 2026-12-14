@@ -1008,6 +1008,15 @@ function appMyLifeMain() {
     };
     $('#fin-m-prev').onclick = () => shiftMonth(-1);
     $('#fin-m-next').onclick = () => shiftMonth(1);
+    $('#fin-stat-month').onclick = (e) => { e.stopPropagation(); toggleFinPicker(); };
+    $('#fin-datepick').onclick = (e) => {
+      e.stopPropagation();
+      const d = e.target.closest('[data-fp-jd]'), t = e.target.closest('[data-fp-today]');
+      if (d) pickFinDay(+d.dataset.fpJd); else if (t) pickFinDay(todayJd);
+    };
+    document.addEventListener('click', () => { if (finPickOpen()) closeFinPicker(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && finPickOpen()) closeFinPicker(); });
+    window.addEventListener('resize', fitFinTotals);
     $$('.fin-stab').forEach((b) => (b.onclick = () => { finStatTab = b.dataset.fstab; renderFinStats(); }));
     $('#fin-back-today').onclick = () => selectDate(todayJd);
     $('#fin-chart-wrap').onclick = (e) => { const g = e.target.closest('[data-fin-bar]'); if (g) selectDate(+g.dataset.finBar); };
@@ -1145,6 +1154,51 @@ function appMyLifeMain() {
   }
 
   /* ================= v2.3: Thống kê Thu – Chi kiểu MISA ================= */
+  /* ---- Bảng chọn ngày nhanh (popover) ở thẻ Thống kê Thu – Chi ---- */
+  const finPickOpen = () => !$('#fin-datepick').classList.contains('hidden');
+  function closeFinPicker() { $('#fin-datepick').classList.add('hidden'); $('#fin-stat-month').setAttribute('aria-expanded', 'false'); }
+  function toggleFinPicker() {
+    const open = finPickOpen();
+    if (open) return closeFinPicker();
+    renderFinPicker();
+    $('#fin-datepick').classList.remove('hidden');
+    $('#fin-stat-month').setAttribute('aria-expanded', 'true');
+  }
+  function renderFinPicker() {
+    const box = $('#fin-datepick'); if (!box) return;
+    const [, m, y] = L.jdToDate(selJd), mk = `${y}-${pad(m)}`, first = L.jdFromDate(1, m, y), days = new Date(y, m, 0).getDate();
+    const flags = {};
+    for (const t of S.fin.tx) if (t.date.startsWith(mk)) { const f = flags[+t.date.slice(8, 10)] || (flags[+t.date.slice(8, 10)] = {}); f[t.type === 'in' ? 'in' : 'out'] = true; }
+    let cells = '<span></span>'.repeat((L.weekday(first) + 6) % 7);
+    for (let d = 1; d <= days; d++) {
+      const jd = first + d - 1, f = flags[d] || {};
+      cells += `<button type="button" class="fp-day ${jd === selJd ? 'sel' : ''} ${jd === todayJd ? 'today' : ''}" data-fp-jd="${jd}">${d}<span class="dots">${f.in ? '<i style="background:#34d399"></i>' : ''}${f.out ? '<i style="background:#fb7185"></i>' : ''}</span></button>`;
+    }
+    box.innerHTML = `
+      <div class="mb-2 flex items-center justify-between">
+        <span class="text-xs text-slate-400">Chọn ngày · <span class="text-emerald-400">●</span> thu <span class="text-rose-400">●</span> chi</span>
+        <button type="button" class="chip !py-0.5" data-fp-today>Hôm nay</button>
+      </div>
+      <div class="grid grid-cols-7 gap-1 text-center text-[10px] text-slate-500">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((x) => `<span>${x}</span>`).join('')}</div>
+      <div class="mt-1 grid grid-cols-7 gap-1">${cells}</div>`;
+  }
+  function pickFinDay(jd) {
+    closeFinPicker();
+    selectDate(jd);
+    const el = $('#fin-day-sum-title'); // đưa phần Tóm tắt ngày vào tầm nhìn nếu đang nằm ngoài màn hình
+    if (el) { const r = el.getBoundingClientRect(); if (r.top < 60 || r.top > window.innerHeight - 120) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  }
+  // Co chữ 3 ô tổng kết tháng cho vừa ô (số hàng triệu không bị cắt)
+  function fitFinTotals() {
+    ['#fin-m-in', '#fin-m-out', '#fin-m-net'].forEach((id) => {
+      const el = $(id); if (!el) return;
+      el.style.fontSize = '';
+      if (!el.clientWidth) return; // tab đang ẩn: sẽ co lại khi hiện
+      let fs = parseFloat(getComputedStyle(el).fontSize);
+      while (el.scrollWidth > el.clientWidth && fs > 9) { fs -= 0.5; el.style.fontSize = fs + 'px'; }
+    });
+  }
+
   const shortK = (n) => VND.format(Math.round(n / 1000)) + 'k';
   function renderFinStats() {
     const [selD, m, y] = L.jdToDate(selJd);
@@ -1179,7 +1233,8 @@ function appMyLifeMain() {
     $('#fin-m-in').textContent = '+' + money(totalIn);
     $('#fin-m-out').textContent = '-' + money(totalOut);
     $('#fin-m-net').textContent = (net >= 0 ? '+' : '') + money(net);
-    $('#fin-m-net').className = 'mt-0.5 truncate text-sm font-bold ' + (net >= 0 ? 'text-white' : 'text-rose-400');
+    $('#fin-m-net').className = 'mt-0.5 fin-total ' + (net >= 0 ? 'text-white' : 'text-rose-400');
+    fitFinTotals(); renderFinPicker();
 
     $$('.fin-stab').forEach((b) => b.classList.toggle('active', b.dataset.fstab === finStatTab));
 
@@ -1534,6 +1589,7 @@ function appMyLifeMain() {
     document.body.dataset.active = tab;
     $$('.nav-tab').forEach((b) => b.classList.toggle('active', b.dataset.go === tab));
     window.scrollTo({ top: 0 });
+    requestAnimationFrame(fitFinTotals);
   }
 
   /* ================= Thông báo ================= */
