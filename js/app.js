@@ -21,6 +21,12 @@ function appMyLifeMain() {
   const money = (n) => (n < 0 ? '−' : '') + VND.format(Math.abs(Math.round(n))) + 'đ';
   const short = (n) => { const a = Math.abs(n), s = n < 0 ? '−' : ''; return a >= 1e6 ? s + +(a / 1e6).toFixed(2) + 'tr' : a >= 1e3 ? s + Math.round(a / 1e3) + 'k' : s + Math.round(a); };
   const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  function defaultWorkouts() {
+    return [['gym', 'Tập Gym / Kháng lực', 300], ['run', 'Chạy bộ / Cardio', 350], ['bike', 'Đạp xe / Bơi lội', 300], ['sport', 'Thể thao ngoài trời', 400]]
+      .map(([k, name, kcal]) => ({ id: 'wk-' + k, name, kcal, createdAt: 0, updatedAt: 0 }));
+  }
+  // Hồ sơ mặc định trung tính: người dùng tự nhập chỉ số riêng
+  const defaultProfile = () => ({ sex: 'm', age: 0, height: 0, activity: 1.375, goal: 0, bmrManual: null, updatedAt: 0 });
   function defaultCombos() {
     return [['pho', 'Phở bò', 450], ['comtam', 'Cơm tấm sườn', 650], ['comvp', 'Cơm trưa văn phòng', 600], ['bunbo', 'Bún bò', 500],
       ['banhmi', 'Bánh mì trứng', 350], ['caphe', 'Cà phê sữa', 120], ['trung', '2 trứng luộc', 140], ['uc', 'Ức gà + rau', 350]]
@@ -43,7 +49,7 @@ function appMyLifeMain() {
     version: 2, tasks: [], notes: [], journal: {}, lunarEvents: [], settings: {},
     inbox: [], routines: [], routineDone: {},
     fin: { main: 0, side: 0, goal: 0, bills: [], tx: [] },
-    health: { days: {}, meals: {}, combos: defaultCombos() },
+    health: { days: {}, meals: {}, combos: defaultCombos(), workouts: defaultWorkouts(), sessions: {}, profile: defaultProfile() },
   });
   let S = emptyState();
   let todayJd = L.todayJdVN();
@@ -117,6 +123,19 @@ function appMyLifeMain() {
     if (h.meals && typeof h.meals === 'object') {
       for (const [k, v] of Object.entries(h.meals)) if (DK.test(k) && Array.isArray(v) && v.length) st.health.meals[k] = v.map(String);
     }
+    st.health.workouts = Array.isArray(h.workouts) ? arr(h.workouts).map((c) => ({ ...c, kcal: +c.kcal || 0 })).filter((c) => c.name && c.kcal > 0) : defaultWorkouts();
+    st.health.sessions = {};
+    if (h.sessions && typeof h.sessions === 'object') {
+      for (const [k, v] of Object.entries(h.sessions)) if (DK.test(k) && Array.isArray(v) && v.length) st.health.sessions[k] = v.map(String);
+    }
+    const pr = h.profile && typeof h.profile === 'object' ? h.profile : {};
+    const clampN = (v, mx) => Math.max(0, Math.min(mx, Math.round(+v || 0)));
+    st.health.profile = {
+      sex: pr.sex === 'f' ? 'f' : 'm', age: clampN(pr.age, 120), height: clampN(pr.height, 250),
+      activity: [1.2, 1.375, 1.55, 1.725].includes(+pr.activity) ? +pr.activity : 1.375,
+      goal: [-450, 0, 300].includes(+pr.goal) ? +pr.goal : 0,
+      bmrManual: +pr.bmrManual > 0 ? Math.round(+pr.bmrManual) : null, updatedAt: +pr.updatedAt || 0,
+    };
     return st;
   }
 
@@ -784,25 +803,72 @@ function appMyLifeMain() {
     save(); renderHealth();
   }
 
+  /* Calo nền / ngày: Mifflin-St Jeor → BMR; × hệ số vận động = TDEE; + mục tiêu (giảm mỡ/tăng cơ) */
+  const ACTIVITY = [[1.2, 'Ít vận động ×1.2'], [1.375, 'Tập nhẹ 1–3b ×1.375'], [1.55, 'Tập vừa 3–5b ×1.55'], [1.725, 'Tập nặng 6–7b ×1.725']];
+  const GOALS = [[-450, 'Giảm mỡ −450 kcal'], [0, 'Giữ cân 0'], [300, 'Tăng cơ +300 kcal']];
+  function lastWeight(k) { // cân nặng của ngày k, hoặc lần cân gần nhất trước đó
+    const d = S.health.days[k]; if (d && d.weight > 0) return d.weight;
+    let best = null;
+    for (const [dk, v] of Object.entries(S.health.days)) if (dk <= k && v.weight > 0 && (!best || dk > best[0])) best = [dk, v.weight];
+    return best ? best[1] : 0;
+  }
+  function calcBase(k) {
+    const p = S.health.profile, w = lastWeight(k);
+    if (!(w > 0 && p.age > 0 && p.height > 0)) return null;
+    const bmr = 10 * w + 6.25 * p.height - 5 * p.age + (p.sex === 'f' ? -161 : 5);
+    const tdee = bmr * p.activity;
+    return { bmr: Math.round(bmr), tdee: Math.round(tdee), base: Math.max(0, Math.floor(tdee + p.goal)) };
+  }
+  function baseCal(k) {
+    const p = S.health.profile;
+    if (p.bmrManual > 0) return p.bmrManual;
+    const c = calcBase(k);
+    return c ? c.base : (+S.settings.bmr || 1600); // chưa đủ chỉ số: dùng mức đã nhập trước đây hoặc 1600
+  }
+  const hRow = (att, id, name, kcal, on) => `
+    <label class="h-row">
+      <input type="checkbox" class="h-check" ${att}="${id}" ${on ? 'checked' : ''} />
+      <span class="min-w-0 flex-1 truncate">${esc(name)}</span>
+      <span class="shrink-0 text-slate-300">${VND.format(kcal)} kcal</span>
+      <button type="button" class="h-x" ${att}-del="${id}" title="Xóa">✕</button>
+    </label>`;
+
   function renderHealth() {
-    const k = keyOf(selJd), d = hDay(), ticked = S.health.meals[k] || [];
+    const k = keyOf(selJd), d = hDay(), p = S.health.profile;
+    const ticked = S.health.meals[k] || [], done = S.health.sessions[k] || [];
     $('#h-date').textContent = dateLabel(selJd);
     setVal('#h-steps', d.steps); setVal('#h-kout', d.kcalOut); setVal('#h-sleep', d.sleep); setVal('#h-work', d.workouts);
-    setVal('#h-weight', d.weight); setVal('#h-kextra', d.kextra); setVal('#h-bmr', S.settings.bmr || 1600);
-    $('#cb-list').innerHTML = S.health.combos.length ? S.health.combos.map((c) => `
-      <label class="item cursor-pointer !py-1.5">
-        <input type="checkbox" class="accent-emerald-400" data-cb="${c.id}" ${ticked.includes(c.id) ? 'checked' : ''} />
-        <span class="min-w-0 flex-1 truncate text-sm text-slate-100">${esc(c.name)}</span>
-        <span class="text-xs text-slate-400">${c.kcal} kcal</span>
-        <button type="button" class="icon-btn !h-6 !w-6" data-cb-del="${c.id}" title="Xóa combo">✕</button>
-      </label>`).join('') : '<div class="py-2 text-center text-xs text-slate-500">Chưa có combo. Thêm món quen thuộc bên dưới.</div>';
+    setVal('#h-weight', d.weight); setVal('#h-kextra', d.kextra);
+
+    // Hồ sơ & calo nền
+    $$('[data-sex]').forEach((b) => b.classList.toggle('on', b.dataset.sex === p.sex));
+    setVal('#h-age', p.age || ''); setVal('#h-height', p.height || '');
+    $('#h-activity').value = String(p.activity); $('#h-goal').value = String(p.goal);
+    const base = baseCal(k), calc = calcBase(k);
+    setVal('#h-bmr', base);
+    $('#h-bmr-note').textContent = p.bmrManual > 0 ? 'Đang dùng số nhập tay — xóa ô này để quay lại tự tính.'
+      : calc ? `BMR ${VND.format(calc.bmr)} · TDEE ${VND.format(calc.tdee)} kcal (Mifflin-St Jeor)`
+        : 'Nhập cân nặng, tuổi, chiều cao để tự tính (Mifflin-St Jeor).';
+
+    // Danh sách buổi tập & combo
+    $('#wk-list').innerHTML = S.health.workouts.length ? S.health.workouts.map((c) => hRow('data-wk', c.id, c.name, c.kcal, done.includes(c.id))).join('')
+      : '<div class="py-2 text-center text-xs text-slate-500">Chưa có buổi tập. Thêm bên dưới.</div>';
+    $('#cb-list').innerHTML = S.health.combos.length ? S.health.combos.map((c) => hRow('data-cb', c.id, c.name, c.kcal, ticked.includes(c.id))).join('')
+      : '<div class="py-2 text-center text-xs text-slate-500">Chưa có combo. Thêm món quen thuộc bên dưới.</div>';
+
+    // Cân bằng calo: Đã nạp (combo + ăn thêm) so với Mục tiêu (calo nền + vận động)
     const kin = S.health.combos.filter((c) => ticked.includes(c.id)).reduce((s, c) => s + c.kcal, 0) + (d.kextra || 0);
-    const bmr = +S.settings.bmr || 1600, kout = bmr + (d.kcalOut || 0), diff = kin - kout;
+    const move = d.kcalOut || 0, target = base + move, left = target - kin, over = left < 0;
     $('#h-balance').innerHTML = `
-      <div class="flex justify-between text-xs text-slate-400"><span>Nạp <b class="text-slate-100">${kin} kcal</b></span><span>Tiêu <b class="text-slate-100">${kout} kcal</b></span></div>
-      <div class="my-1.5 h-2 overflow-hidden rounded-full bg-white/5"><div class="h-full rounded-full ${diff > 0 ? 'bg-amber-400' : 'bg-emerald-400'}" style="width:${Math.min(100, kin / kout * 100)}%"></div></div>
-      <div class="text-xs ${diff > 0 ? 'text-amber-300' : 'text-emerald-300'}">${kin === 0 ? 'Tick combo bữa ăn để cân đối calo.' : diff > 0 ? `Dư ${diff} kcal` : `Thâm hụt ${-diff} kcal`}
-        <span class="text-slate-500">(tiêu = nền ${bmr} + vận động ${d.kcalOut || 0})</span></div>`;
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[15px] text-slate-300">
+        <span>Đã nạp: <b class="text-white">${VND.format(kin)} kcal</b></span><span class="text-slate-600">|</span>
+        <span>Mục tiêu: <b class="text-white">${VND.format(target)} kcal</b></span>
+      </div>
+      <div class="my-3 h-3 overflow-hidden rounded-full bg-white/10"><div class="h-full rounded-full ${over ? 'bg-rose-400' : 'bg-emerald-400'}" style="width:${target > 0 ? Math.min(100, kin / target * 100) : 0}%"></div></div>
+      <div class="text-xl font-semibold ${over ? 'text-rose-400' : 'text-emerald-400'}">Còn lại: ${over ? '−' : '+'}${VND.format(Math.abs(left))} kcal</div>
+      <div class="mt-0.5 text-sm text-slate-400">(Mục tiêu = ${VND.format(base)} nền + ${VND.format(move)} vận động)</div>`;
+
+    // Biểu đồ 7 ngày
     const days = Array.from({ length: 7 }, (_, i) => { const jd = selJd - 6 + i; return { jd, ...(S.health.days[keyOf(jd)] || {}) }; });
     const mx = Math.max(8000, ...days.map((x) => x.steps || 0));
     $('#h-week').innerHTML = days.map((x) => `
@@ -1054,8 +1120,38 @@ function appMyLifeMain() {
     // Sức khỏe
     const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; };
     [['#h-steps', 'steps'], ['#h-kout', 'kcalOut'], ['#h-sleep', 'sleep'], ['#h-work', 'workouts'], ['#h-weight', 'weight'], ['#h-kextra', 'kextra']]
-      .forEach(([sel, f]) => { $(sel).onchange = (e) => setHealth({ [f]: num(e.target.value) }); });
-    $('#h-bmr').onchange = (e) => { S.settings.bmr = num(e.target.value) || 1600; save(); renderHealth(); };
+      .forEach(([sel, f]) => { $(sel).onchange = (e) => { if (f === 'weight') S.health.profile.bmrManual = null; setHealth({ [f]: num(e.target.value) }); }; });
+    // Hồ sơ: đổi bất kỳ chỉ số nào thì calo nền tự cập nhật (bỏ số nhập tay cũ)
+    const setProfile = (patch) => { Object.assign(S.health.profile, patch, { bmrManual: null, updatedAt: Date.now() }); save(); renderHealth(); };
+    const clampN = (v, mx) => Math.max(0, Math.min(mx, Math.round(num(v) || 0)));
+    $$('[data-sex]').forEach((b) => (b.onclick = () => setProfile({ sex: b.dataset.sex })));
+    $('#h-age').onchange = (e) => setProfile({ age: clampN(e.target.value, 120) });
+    $('#h-height').onchange = (e) => setProfile({ height: clampN(e.target.value, 250) });
+    $('#h-activity').onchange = (e) => setProfile({ activity: +e.target.value });
+    $('#h-goal').onchange = (e) => setProfile({ goal: +e.target.value });
+    $('#h-bmr').onchange = (e) => { const v = num(e.target.value); S.health.profile.bmrManual = v > 0 ? Math.round(v) : null; S.health.profile.updatedAt = Date.now(); save(); renderHealth(); };
+    // Buổi tập nhanh: tick/bỏ tick cộng/trừ vào "Buổi tập" và "Calo vận động" của ngày (vẫn sửa tay được)
+    $('#wk-list').onchange = (e) => {
+      const c = e.target.closest('[data-wk]'); if (!c) return;
+      const w = S.health.workouts.find((x) => x.id === c.dataset.wk); if (!w) return;
+      const k = keyOf(selJd), arr = S.health.sessions[k] || [], d = hDay(), sign = c.checked ? 1 : -1;
+      S.health.sessions[k] = c.checked ? [...new Set([...arr, w.id])] : arr.filter((x) => x !== w.id);
+      if (!S.health.sessions[k].length) delete S.health.sessions[k];
+      setHealth({ workouts: Math.max(0, (d.workouts || 0) + sign), kcalOut: Math.max(0, (d.kcalOut || 0) + sign * w.kcal) });
+    };
+    $('#wk-list').onclick = (e) => {
+      const b = e.target.closest('[data-wk-del]'); if (!b) return;
+      e.preventDefault();
+      const w = S.health.workouts.find((x) => x.id === b.dataset.wkDel);
+      if (w && confirm(`Xóa buổi tập "${w.name}"?`)) { S.health.workouts = S.health.workouts.filter((x) => x.id !== w.id); save(); renderHealth(); }
+    };
+    $('#wk-form').onsubmit = (e) => {
+      e.preventDefault();
+      const name = $('#wk-name').value.trim(), kcal = Math.round(num($('#wk-kcal').value) || 0);
+      if (!name || kcal <= 0) { toast('❌ Cần tên buổi tập và số kcal'); return; }
+      S.health.workouts.push({ id: uid(), name, kcal, createdAt: Date.now(), updatedAt: Date.now() });
+      $('#wk-name').value = ''; $('#wk-kcal').value = ''; save(); renderHealth();
+    };
     $('#h-import').onclick = () => $('#file-health').click();
     $('#file-health').onchange = (e) => { const f = e.target.files[0]; if (f) importHealth(f); e.target.value = ''; };
     $('#cb-list').onchange = (e) => {
@@ -1555,7 +1651,11 @@ function appMyLifeMain() {
     const fin = { main: a.fin.main || b.fin.main, side: a.fin.side || b.fin.side, goal: a.fin.goal || b.fin.goal, bills: mergeArr(a.fin.bills, b.fin.bills), tx: mergeArr(a.fin.tx, b.fin.tx) };
     const hDays = { ...b.health.days };
     for (const [k, v] of Object.entries(a.health.days)) hDays[k] = { ...(hDays[k] || {}), ...v };
-    const health = { days: hDays, meals: { ...b.health.meals, ...a.health.meals }, combos: mergeArr(a.health.combos, b.health.combos) };
+    const health = {
+      days: hDays, meals: { ...b.health.meals, ...a.health.meals }, combos: mergeArr(a.health.combos, b.health.combos),
+      workouts: mergeArr(a.health.workouts, b.health.workouts), sessions: { ...b.health.sessions, ...a.health.sessions },
+      profile: (a.health.profile.updatedAt || 0) >= (b.health.profile.updatedAt || 0) ? a.health.profile : b.health.profile,
+    };
     return { ...a, tasks: mergeArr(a.tasks, b.tasks), notes: mergeArr(a.notes, b.notes), lunarEvents: mergeArr(a.lunarEvents, b.lunarEvents), journal, inbox: mergeArr(a.inbox, b.inbox), routines: mergeArr(a.routines, b.routines), routineDone, fin, health, settings: { ...b.settings, ...a.settings } };
   }
 
