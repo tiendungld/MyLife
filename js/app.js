@@ -1167,12 +1167,20 @@ function appMyLifeMain() {
   function renderFinPicker() {
     const box = $('#fin-datepick'); if (!box) return;
     const [, m, y] = L.jdToDate(selJd), mk = `${y}-${pad(m)}`, first = L.jdFromDate(1, m, y), days = new Date(y, m, 0).getDate();
+    // Gom Thu / Chi theo ngày (khóa ngày dạng 'YYYY-MM-DD', t.type === 'in' là thu, còn lại là chi — giống renderFinStats)
     const flags = {};
-    for (const t of S.fin.tx) if (t.date.startsWith(mk)) { const f = flags[+t.date.slice(8, 10)] || (flags[+t.date.slice(8, 10)] = {}); f[t.type === 'in' ? 'in' : 'out'] = true; }
+    for (const t of S.fin.tx) {
+      if (typeof t.date !== 'string' || !t.date.startsWith(mk)) continue;
+      const dn = +t.date.slice(8, 10), f = flags[dn] || (flags[dn] = { in: 0, out: 0 });
+      f[t.type === 'in' ? 'in' : 'out'] += +t.amount || 0;
+    }
     let cells = '<span></span>'.repeat((L.weekday(first) + 6) % 7);
     for (let d = 1; d <= days; d++) {
-      const jd = first + d - 1, f = flags[d] || {};
-      cells += `<button type="button" class="fp-day ${jd === selJd ? 'sel' : ''} ${jd === todayJd ? 'today' : ''}" data-fp-jd="${jd}">${d}<span class="dots">${f.in ? '<i style="background:#34d399"></i>' : ''}${f.out ? '<i style="background:#fb7185"></i>' : ''}</span></button>`;
+      const jd = first + d - 1, f = flags[d], hasIn = f && f.in > 0, hasOut = f && f.out > 0;
+      const tip = f ? [hasIn ? `Thu ${money(f.in)}` : '', hasOut ? `Chi ${money(f.out)}` : ''].filter(Boolean).join(' · ') : '';
+      cells += `<button type="button" class="fp-day${jd === todayJd ? ' today' : ''}${jd === selJd ? ' sel' : ''}" data-fp-jd="${jd}"${tip ? ` title="${tip}"` : ''}>`
+        + `<span class="fp-num">${d}</span>`
+        + `<span class="fin-dots">${hasIn ? '<span class="fin-dot in"></span>' : ''}${hasOut ? '<span class="fin-dot out"></span>' : ''}</span></button>`;
     }
     box.innerHTML = `
       <div class="mb-2 flex items-center justify-between">
